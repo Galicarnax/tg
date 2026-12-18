@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from tests.helpers import row_text, text_msg
 from tg import config
 from tg.msg import MsgProxy
-from tg.utils import entity_urls, string_len_dwc, wrap_spans
+from tg.utils import entity_urls, string_len_dwc, with_scheme, wrap_spans
 from tg.views import BOLD, DIM, FLAGS, MSG_INDENT, UNDERLINE, MsgView, format_text
 
 IND = " " * MSG_INDENT
@@ -61,6 +61,11 @@ class EntityUrlsTest(unittest.TestCase):
             entity("textEntityTypeTextUrl", 4, 4, url="https://example.com"),
         ]
         self.assertEqual(entity_urls("see docs", entities), ["https://example.com"])
+
+    def test_bare_url_gets_https(self) -> None:
+        self.assertEqual(with_scheme("example.com/a"), "https://example.com/a")
+        self.assertEqual(with_scheme("http://x.io"), "http://x.io")
+        self.assertEqual(with_scheme("tg://resolve?domain=a"), "tg://resolve?domain=a")
 
 
 class FormatTextTest(unittest.TestCase):

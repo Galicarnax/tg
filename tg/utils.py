@@ -492,6 +492,10 @@ def entity_ranges(
     return ranges
 
 
+def with_scheme(url: str) -> str:
+    return url if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", url) else f"https://{url}"
+
+
 def entity_urls(text: str, entities: list[dict[str, Any]]) -> list[str]:
     urls = []
     for start, end, _type in entity_ranges(text, entities):

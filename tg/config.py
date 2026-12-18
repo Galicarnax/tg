@@ -94,7 +94,6 @@ RTL_RESHAPE = False
 
 ICON_PATH = os.path.join(os.path.dirname(__file__), "resources", "tg.png")
 
-URL_VIEW = "urlview"
 
 USERS_COLORS: tuple[int, ...] | None = None
 MY_COLOR: int | None = 10

@@ -49,7 +49,6 @@ To use tg, you'll need to have the following installed:
 - [terminal-notifier](https://github.com/julienXX/terminal-notifier) - for Mac (used by default). You can change it to [dunst](https://github.com/dunst-project/dunst) for Linux or any other notifications program (see `NOTIFY_CMD` in configuration)
 - [ffmpeg](https://ffmpeg.org/) - to record voice msgs and upload videos.
 - [tdlib](https://tdlib.github.io/td/build.html?language=Python) - only if the TDLib bundled with python-telegram doesn't work on your platform. Build it and set `TDLIB_PATH` in config (or `PYTHON_TELEGRAM_TDLIB_PATH` env var). Homebrew's `tdlib` is too old.
-- `urlview` to choose urls when there is multiple in message, use `URL_VIEW` in config file to use another app (it should accept urls in stdin)
 - to open `stickers` and `animated` ones (thumbnail preview) you need to set in mailcap appropriate handler and have app which will open `webp` file:
   ```ini
   image/webp; mpv %s
@@ -204,9 +203,6 @@ PLAYER_KEY = "."
 
 # opens the command palette in fzf
 PALETTE_KEY = ";"
-
-# use this app to open url when there are multiple
-URL_VIEW = "urlview"
 
 # colors for people's names; None draws every name in one color (blue),
 # a tuple picks a color per person by their name
@@ -406,7 +402,7 @@ Press `?` or `;` in the chats or msgs pane to list every command with its key in
 - `sa`: send audio
 - `sp`: send picture
 - `sd`: send document
-- `o`: open url present in message (if multiple urls, `urlview` will be opened)
+- `o`: open the url in the msg, pick one in `fzf` when there are several
 - `x`: press a bot button of the msg, choose it in `fzf` by its number or text, or with arrows, then Enter; bot buttons are drawn under the msg like reactions
 - `+`: react to msg, choose an emoji in `fzf` (choose your reaction again to remove it)
 - `]`: next chat

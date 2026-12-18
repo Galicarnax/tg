@@ -54,6 +54,7 @@ from tg.utils import (
     parse_size,
     query_background,
     suspend,
+    with_scheme,
 )
 from tg.views import View, parse_content, reaction_label
 
@@ -256,12 +257,22 @@ class Controller:
         urls = entity_urls(formatted["text"], formatted.get("entities", []))
         if not urls:
             return self.present_error("No url to open")
-        if len(urls) == 1:
+        urls = list(dict.fromkeys(urls))
+        cmd = (
+            f"{config.FZF} --delimiter='\t' --with-nth=2 --tiebreak=index"
+            " --no-sort --prompt='open › '"
+        )
+        with NamedTemporaryFile("w") as src, NamedTemporaryFile("r") as out:
+            src.write("\n".join(f"{i}\t{clean(url)}" for i, url in enumerate(urls)))
+            src.flush()
             with suspend(self.view) as s:
-                s.call(config.DEFAULT_OPEN.format(file_path=shlex.quote(urls[0])))
-            return
-        with suspend(self.view) as s:
-            s.run_with_input(config.URL_VIEW, "\n".join(urls))
+                picked = "0"
+                if len(urls) > 1:
+                    s.call(f"{cmd} < {src.name} > {out.name}")
+                    picked = out.read().split("\t")[0].strip()
+                if picked.isdigit() and int(picked) < len(urls):
+                    url = shlex.quote(with_scheme(urls[int(picked)]))
+                    s.call(config.DEFAULT_OPEN.format(file_path=url))
 
     @staticmethod
     def help_rows(bindings: dict[str, HandlerType]) -> list[tuple[str, str, str]]:
