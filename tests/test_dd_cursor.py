@@ -20,7 +20,7 @@ def selected_y(view: MsgView, ids: list[int], index: int) -> int:
 
 
 class DeleteKeepsRowTest(unittest.TestCase):
-    def test_msg_below_takes_the_deleted_row(self) -> None:
+    def test_msg_above_takes_the_deleted_row(self) -> None:
         view = MsgView.__new__(MsgView)
         view.h, view.w = 30, 40
         view.model = MagicMock()
@@ -30,7 +30,7 @@ class DeleteKeepsRowTest(unittest.TestCase):
         with patch("tg.config.MSG_SCROLL", "smooth"):
             before = selected_y(view, ids, 40)
             ids.remove(40)
-            after = selected_y(view, ids, 39)
+            after = selected_y(view, ids, 40)
         self.assertEqual(after, before)
 
 
