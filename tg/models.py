@@ -1024,7 +1024,7 @@ class MsgModel:
             self.current_msgs[chat_id] = ids.index(selected)
         else:
             newer = sum(1 for msg_id in ids if msg_id > selected)
-            self.current_msgs[chat_id] = max(newer - 1, 0)
+            self.current_msgs[chat_id] = max(min(newer, len(ids) - 1), 0)
 
     def remove_messages(self, chat_id: int, msg_ids: list[int]) -> None:
         log.debug("removing msgs %s", msg_ids)
