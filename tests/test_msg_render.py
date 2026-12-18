@@ -66,6 +66,15 @@ class EntityUrlsTest(unittest.TestCase):
         self.assertEqual(with_scheme("example.com/a"), "https://example.com/a")
         self.assertEqual(with_scheme("http://x.io"), "http://x.io")
         self.assertEqual(with_scheme("tg://resolve?domain=a"), "tg://resolve?domain=a")
+        self.assertEqual(
+            with_scheme("example.com:8080/x"), "https://example.com:8080/x"
+        )
+        self.assertEqual(with_scheme("ssh:x@evil.com"), "https://ssh:x@evil.com")
+        self.assertEqual(with_scheme("mailto:a@b.co"), "mailto:a@b.co")
+
+    def test_email_opens_as_mailto(self) -> None:
+        entities = [entity("textEntityTypeEmailAddress", 5, 6)]
+        self.assertEqual(entity_urls("mail a@b.co", entities), ["mailto:a@b.co"])
 
 
 class FormatTextTest(unittest.TestCase):

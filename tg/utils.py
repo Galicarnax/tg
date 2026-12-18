@@ -493,7 +493,9 @@ def entity_ranges(
 
 
 def with_scheme(url: str) -> str:
-    return url if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", url) else f"https://{url}"
+    if re.match(r"(?i)((https?|ftp|tg|ton|tonsite)://|mailto:)", url):
+        return url
+    return f"https://{url}"
 
 
 def entity_urls(text: str, entities: list[dict[str, Any]]) -> list[str]:
@@ -504,6 +506,8 @@ def entity_urls(text: str, entities: list[dict[str, Any]]) -> list[str]:
             urls.append(text[start:end])
         elif kind == "textEntityTypeTextUrl" and _type.get("url"):
             urls.append(_type["url"])
+        elif kind == "textEntityTypeEmailAddress":
+            urls.append(f"mailto:{text[start:end]}")
     return urls
 
 

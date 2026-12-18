@@ -257,7 +257,7 @@ class Controller:
         urls = entity_urls(formatted["text"], formatted.get("entities", []))
         if not urls:
             return self.present_error("No url to open")
-        urls = list(dict.fromkeys(urls))
+        urls = list(dict.fromkeys(with_scheme(url) for url in urls))
         cmd = (
             f"{config.FZF} --delimiter='\t' --with-nth=2 --tiebreak=index"
             " --no-sort --prompt='open › '"
@@ -266,13 +266,15 @@ class Controller:
             src.write("\n".join(f"{i}\t{clean(url)}" for i, url in enumerate(urls)))
             src.flush()
             with suspend(self.view) as s:
-                picked = "0"
+                picked, code = "0", 0
                 if len(urls) > 1:
-                    s.call(f"{cmd} < {src.name} > {out.name}")
+                    code = s.call(f"{cmd} < {src.name} > {out.name}").returncode
                     picked = out.read().split("\t")[0].strip()
                 if picked.isdigit() and int(picked) < len(urls):
-                    url = shlex.quote(with_scheme(urls[int(picked)]))
+                    url = shlex.quote(urls[int(picked)])
                     s.call(config.DEFAULT_OPEN.format(file_path=url))
+        if code not in (0, 1, 130):
+            self.present_error(f"Url picker failed ({code}), check FZF")
 
     @staticmethod
     def help_rows(bindings: dict[str, HandlerType]) -> list[tuple[str, str, str]]:
