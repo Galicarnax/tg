@@ -297,12 +297,17 @@ class Model:
         timer.start()
 
     def open_chat(self, chat_id: int) -> None:
-        with self.open_lock:
-            if self.shown_chat != chat_id or self.opened == chat_id:
-                return
-            self.tg.open_chat(chat_id)
-            self.opened = chat_id
-        self.refresh_stale(chat_id)
+        try:
+            with self.open_lock:
+                if self.shown_chat != chat_id or self.opened == chat_id:
+                    return
+                if self.opened is not None:
+                    self.tg.close_chat(self.opened)
+                self.tg.open_chat(chat_id)
+                self.opened = chat_id
+            self.refresh_stale(chat_id)
+        except Exception:
+            log.exception("Opening chat %s failed", chat_id)
 
     def on_unloaded(self, chat_id: int, msg_ids: list[int]) -> None:
         with self.msgs.lock:
@@ -323,20 +328,24 @@ class Model:
             ).start()
 
     def _refresh(self, chat_id: int, ids: list[int], epoch: int) -> None:
-        result = self.tg.get_messages(chat_id, ids)
         try:
+            result = self.tg.get_messages(chat_id, ids)
             result.wait(timeout=SERVER_TIMEOUT)
-            failed = result.error
-        except TimeoutError:
-            failed = True
-        if failed:
-            log.warning("Refreshing msgs %s of chat %s failed", ids, chat_id)
+            if result.error:
+                raise RuntimeError(f"getMessages: {result.error_info}")
+            msgs = result_update(result).get("messages") or []
+            if len(msgs) != len(ids):
+                raise RuntimeError(f"getMessages returned {len(msgs)} msgs")
+        except Exception:
+            log.exception("Refreshing msgs %s of chat %s failed", ids, chat_id)
             with self.msgs.lock:
                 self.stale[chat_id].update(ids)
+            retry = Timer(RETRY_DELAY, self._retry_refresh, args=(chat_id,))
+            retry.daemon = True
+            retry.start()
             return
-        msgs = result_update(result).get("messages") or []
         with self.msgs.lock:
-            if self.msgs.epoch[chat_id] != epoch or len(msgs) != len(ids):
+            if self.msgs.epoch[chat_id] != epoch:
                 return
             for msg in msgs:
                 if msg:
@@ -345,6 +354,10 @@ class Model:
             if gone:
                 self.msgs.remove_messages(chat_id, gone)
         self.on_msgs_loaded()
+
+    def _retry_refresh(self, chat_id: int) -> None:
+        if chat_id == self.opened:
+            self.refresh_stale(chat_id)
 
     def get_me(self) -> dict[str, Any]:
         return self.users.get_me()
@@ -1156,8 +1169,9 @@ class MsgModel:
             self.replies.get((chat_id, msg_id)),
         ):
             if old is not None:
-                old.clear()
                 old.update(msg)
+                for key in old.keys() - msg.keys():
+                    del old[key]
 
     def update_msg(self, chat_id: int, msg_id: int, **fields: Any) -> None:
         msg = self.msgs[chat_id].get(msg_id) or self.replies.get((chat_id, msg_id))

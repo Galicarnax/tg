@@ -56,6 +56,15 @@ class OpenChatTest(unittest.TestCase):
         tg.open_chat.assert_not_called()
         self.assertIsNone(model.opened)
 
+    def test_late_open_closes_the_chat_left_open(self) -> None:
+        tg = MagicMock()
+        model = Model(tg)
+        model.opened = 7
+        model.shown_chat = 5
+        model.open_chat(5)
+        tg.close_chat.assert_called_once_with(7)
+        self.assertEqual(model.opened, 5)
+
     def test_opening_twice_opens_once(self) -> None:
         tg = MagicMock()
         model = Model(tg)
@@ -90,14 +99,31 @@ class StaleMsgsTest(unittest.TestCase):
         run_threads(model, 5)
         self.assertEqual(model.msgs.msg_ids[5], [3, 2])
 
-    def test_failed_refresh_stays_stale(self) -> None:
+    def test_failed_refresh_stays_stale_and_retries(self) -> None:
         model, tg, _loaded = model_with_msgs(3, 2)
         model.on_unloaded(5, [2])
         tg.get_messages.return_value = answer([], error=True)
         model.shown_chat = 5
-        run_threads(model, 5)
+        with patch("tg.models.Timer") as timer:
+            run_threads(model, 5)
         self.assertEqual(model.stale[5], {2})
         self.assertIn("id", model.msgs.msgs[5][2])
+        tg.get_messages.return_value = answer([msg(2, edited=True)])
+        with patch("tg.models.Thread") as thread:
+            timer.call_args.args[1](*timer.call_args.kwargs["args"])
+        call = thread.call_args
+        call.kwargs["target"](*call.kwargs["args"])
+        self.assertTrue(model.msgs.msgs[5][2]["edited"])
+        self.assertNotIn(5, model.stale)
+
+    def test_refresh_drops_fields_the_msg_lost(self) -> None:
+        model, tg, _loaded = model_with_msgs(3, 2)
+        model.msgs.msgs[5][2]["interaction_info"] = {"reactions": []}
+        model.on_unloaded(5, [2])
+        tg.get_messages.return_value = answer([msg(2)])
+        model.shown_chat = 5
+        run_threads(model, 5)
+        self.assertEqual(model.msgs.msgs[5][2], msg(2))
 
     def test_reloaded_chat_ignores_the_old_refresh(self) -> None:
         model, tg, _loaded = model_with_msgs(3, 2)
