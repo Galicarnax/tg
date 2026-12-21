@@ -305,7 +305,8 @@ def update_message_content_opened(
 @update_handler("updateDeleteMessages")
 def update_delete_messages(controller: Controller, update: dict[str, Any]) -> None:
     if not update["is_permanent"]:
-        log.debug("Ignoring deletiong becuase not permanent: %s", update)
+        if update.get("from_cache"):
+            controller.model.on_unloaded(update["chat_id"], update["message_ids"])
         return
     chat_id = update["chat_id"]
     msg_ids = update["message_ids"]

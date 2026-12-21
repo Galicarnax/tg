@@ -444,6 +444,16 @@ class Tdlib(Telegram):
         }
         return self._send_data(data)
 
+    def open_chat(self, chat_id: int) -> AsyncResult:
+        return self._send_data({"@type": "openChat", "chat_id": chat_id})
+
+    def close_chat(self, chat_id: int) -> AsyncResult:
+        return self._send_data({"@type": "closeChat", "chat_id": chat_id})
+
+    def get_messages(self, chat_id: int, message_ids: list[int]) -> AsyncResult:
+        data = {"@type": "getMessages", "chat_id": chat_id, "message_ids": message_ids}
+        return self._send_data(data)
+
     def view_messages(
         self, chat_id: int, message_ids: list, force_read: bool = True
     ) -> AsyncResult:

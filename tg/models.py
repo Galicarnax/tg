@@ -5,7 +5,7 @@ import sys
 import time
 from collections import defaultdict, namedtuple
 from collections.abc import Callable, Iterable
-from threading import RLock, Thread, Timer
+from threading import Lock, RLock, Thread, Timer
 from typing import Any, ClassVar
 
 from tg import config
@@ -31,6 +31,7 @@ SERVER_LOAD_DELAY = 0.3
 LOCAL_TIMEOUT = 2
 SERVER_TIMEOUT = 30
 RETRY_DELAY = 5
+OPEN_DELAY = 0.5
 KEEP_MSGS = 100
 KEEP_OLDER = 50
 KEEP_MAX = 1000
@@ -73,6 +74,9 @@ class Model:
         self.local_end: dict[int, int] = {}
         self.retry_at: dict[int, float] = {}
         self.shown_chat: int | None = None
+        self.opened: int | None = None
+        self.open_lock = Lock()
+        self.stale: dict[int, set[int]] = defaultdict(set)
         self.on_msgs_loaded: Callable[[], None] = lambda: None
         self.msgs.on_loaded = lambda: self.on_msgs_loaded()
         self.users.chat_title = self.chats.title_of
@@ -283,6 +287,65 @@ class Model:
             self.loading.discard(chat_id)
             self.on_msgs_loaded()
 
+    def show_chat(self, chat_id: int) -> None:
+        with self.open_lock:
+            if self.opened is not None and self.opened != chat_id:
+                self.tg.close_chat(self.opened)
+                self.opened = None
+        timer = Timer(OPEN_DELAY, self.open_chat, args=(chat_id,))
+        timer.daemon = True
+        timer.start()
+
+    def open_chat(self, chat_id: int) -> None:
+        with self.open_lock:
+            if self.shown_chat != chat_id or self.opened == chat_id:
+                return
+            self.tg.open_chat(chat_id)
+            self.opened = chat_id
+        self.refresh_stale(chat_id)
+
+    def on_unloaded(self, chat_id: int, msg_ids: list[int]) -> None:
+        with self.msgs.lock:
+            self.stale[chat_id].update(
+                i for i in msg_ids if self.msgs.is_cached(chat_id, i)
+            )
+        if chat_id == self.opened:
+            self.refresh_stale(chat_id)
+
+    def refresh_stale(self, chat_id: int) -> None:
+        with self.msgs.lock:
+            stale = self.stale.pop(chat_id, set())
+            ids = sorted(i for i in stale if self.msgs.is_cached(chat_id, i))
+            epoch = self.msgs.epoch[chat_id]
+        if ids:
+            Thread(
+                target=self._refresh, args=(chat_id, ids, epoch), daemon=True
+            ).start()
+
+    def _refresh(self, chat_id: int, ids: list[int], epoch: int) -> None:
+        result = self.tg.get_messages(chat_id, ids)
+        try:
+            result.wait(timeout=SERVER_TIMEOUT)
+            failed = result.error
+        except TimeoutError:
+            failed = True
+        if failed:
+            log.warning("Refreshing msgs %s of chat %s failed", ids, chat_id)
+            with self.msgs.lock:
+                self.stale[chat_id].update(ids)
+            return
+        msgs = result_update(result).get("messages") or []
+        with self.msgs.lock:
+            if self.msgs.epoch[chat_id] != epoch or len(msgs) != len(ids):
+                return
+            for msg in msgs:
+                if msg:
+                    self.msgs.refresh_msg(chat_id, msg)
+            gone = [i for i, msg in zip(ids, msgs) if not msg]
+            if gone:
+                self.msgs.remove_messages(chat_id, gone)
+        self.on_msgs_loaded()
+
     def get_me(self) -> dict[str, Any]:
         return self.users.get_me()
 
@@ -314,6 +377,8 @@ class Model:
         if chat_id is None:
             return []
         left, self.shown_chat = self.shown_chat, chat_id
+        if left != chat_id:
+            self.show_chat(chat_id)
         if left is not None and left != chat_id:
             if left in self.unread_windows:
                 self.held.pop(left, None)
@@ -1080,6 +1145,19 @@ class MsgModel:
         # TODO: start the TTL timer for self-destructing messages
         # that is the last case to implement
         # https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1update_message_content_opened.html
+
+    def is_cached(self, chat_id: int, msg_id: int) -> bool:
+        return msg_id in self.msgs.get(chat_id, {}) or (chat_id, msg_id) in self.replies
+
+    def refresh_msg(self, chat_id: int, msg: dict[str, Any]) -> None:
+        msg_id = msg["id"]
+        for old in (
+            self.msgs[chat_id].get(msg_id),
+            self.replies.get((chat_id, msg_id)),
+        ):
+            if old is not None:
+                old.clear()
+                old.update(msg)
 
     def update_msg(self, chat_id: int, msg_id: int, **fields: Any) -> None:
         msg = self.msgs[chat_id].get(msg_id) or self.replies.get((chat_id, msg_id))
