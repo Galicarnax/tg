@@ -263,6 +263,17 @@ CHATS_TITLE = "Chats"
 # let others see "typing..." while you write a msg
 NOTIFY_TYPING = True
 
+# keep a keyboard layout for typing msgs apart from the one the keys of tg need:
+# typing starts in the layout you typed in last time and DEFAULT_LAYOUT comes
+# back after it. CMD_GET_LAYOUT prints the current layout, CMD_SET_LAYOUT sets
+# {new_layout} (a shell command, or a list of arguments); all three are needed
+DEFAULT_LAYOUT = None
+CMD_GET_LAYOUT = None
+CMD_SET_LAYOUT = None
+# DEFAULT_LAYOUT = "0"  # sway
+# CMD_GET_LAYOUT = "swaymsg -t get_inputs | jq -r '[.[] | select(.type == \"keyboard\")][0].xkb_active_layout_index'"
+# CMD_SET_LAYOUT = "swaymsg input type:keyboard xkb_switch_layout {new_layout}"
+
 # prompt for writing a msg, and a color (0-255) for the prompts of the input
 # line, None leaves them uncolored
 PROMPT = "❯ "

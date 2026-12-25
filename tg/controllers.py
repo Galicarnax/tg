@@ -19,6 +19,7 @@ from tg import colors, commands, config, storage, views
 from tg.buttons import Button, clean, msg_buttons, picker_rows
 from tg.hooks import Hooks
 from tg.input import Editor, emojis
+from tg.layout import keyboard
 from tg.models import Model
 from tg.msg import MsgProxy
 from tg.player import (
@@ -722,7 +723,8 @@ class Controller:
         with NamedTemporaryFile("w+", suffix=".txt") as f, suspend(self.view) as s:
             f.write(insert_replied_msg(msg))
             f.seek(0)
-            s.call(config.LONG_MSG_CMD.format(file_path=shlex.quote(f.name)))
+            with keyboard.typing():
+                s.call(config.LONG_MSG_CMD.format(file_path=shlex.quote(f.name)))
             # Use a different variable name to avoid overwriting the NamedTemporaryFile
             with open(f.name) as input_file:
                 if replied_msg := strip_replied_msg(input_file.read().strip()):
@@ -740,9 +742,10 @@ class Controller:
             self.present_info("Can't send msg in this chat")
             return
         sent = 0
-        while msg := self.type_msg(chat_id, "» "):
-            self.model.send_message(msg, self.mentions)
-            sent += 1
+        with keyboard.typing():
+            while msg := self.type_msg(chat_id, "» "):
+                self.model.send_message(msg, self.mentions)
+                sent += 1
         self.present_info(f"Sent {sent} message(s)" if sent else "Message wasn't sent")
 
     @bind(msg_handler, ["i"])
@@ -768,7 +771,10 @@ class Controller:
         self.mentions = {}
         chat = self.model.chats.chats[self.model.current_chat]
         pick_member = self.pick_member if is_group(get_chat_type(chat) or "") else None
-        msg = self.view.status.get_input(prefix, editor, self.pick_emoji, pick_member)
+        with keyboard.typing():
+            msg = self.view.status.get_input(
+                prefix, editor, self.pick_emoji, pick_member
+            )
         if msg := (msg or "").strip():
             return msg
         self.send_chat_action(chat_id, ChatAction.chatActionCancel)
@@ -846,7 +852,8 @@ class Controller:
             return
         with NamedTemporaryFile("r+", suffix=".txt") as f, suspend(self.view) as s:
             self.send_chat_action(chat_id, ChatAction.chatActionTyping)
-            s.call(config.LONG_MSG_CMD.format(file_path=shlex.quote(f.name)))
+            with keyboard.typing():
+                s.call(config.LONG_MSG_CMD.format(file_path=shlex.quote(f.name)))
             with open(f.name) as input_file:
                 if msg := input_file.read().strip():
                     self.model.send_message(text=msg)
@@ -1432,7 +1439,9 @@ class Controller:
         editor.insert(old)
         if editor.text != old:
             return self.edit_in_editor(msg)
-        text = (self.view.status.get_input("✎ ", editor, self.pick_emoji) or "").strip()
+        with keyboard.typing():
+            text = self.view.status.get_input("✎ ", editor, self.pick_emoji) or ""
+        text = text.strip()
         if text and text != old:
             self.save_edit(msg, text)
 
@@ -1461,7 +1470,8 @@ class Controller:
         with NamedTemporaryFile("r+", suffix=".txt") as f, suspend(self.view) as s:
             f.write(old)
             f.flush()
-            s.call(f"{config.EDITOR} {f.name}")
+            with keyboard.typing():
+                s.call(f"{config.EDITOR} {f.name}")
             with open(f.name) as input_file:
                 text = input_file.read().strip()
         if text and text != old:
