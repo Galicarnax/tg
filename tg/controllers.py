@@ -1123,23 +1123,31 @@ class Controller:
         cut = (msg.chat_id, msg.msg_id) in self.view.msgs.cut_msgs
         if msg.is_text and cut and not config.OPEN_TEXT_MSGS:
             # the only way to read it all
-            with suspend(self.view) as s:
-                s.run_with_input(config.VIEW_TEXT_CMD, msg.text_content)
+            self._page_text(msg)
             return
         self._open_msg(msg)
 
+    def _page_text(self, msg: MsgProxy) -> bool:
+        """Show the text of a msg or the caption of its file in the pager"""
+        text = msg.text_content if msg.is_text else msg.caption or ""
+        if not text.strip():
+            return False
+        with suspend(self.view) as s:
+            s.run_with_input(config.VIEW_TEXT_CMD, text)
+        return True
+
     @bind(msg_handler, ["l"])
     def expand_or_open_msg(self) -> None:
-        """Show a collapsed msg in full, open one that is not collapsed"""
+        """Show a collapsed msg in full: in place, or in the pager if the pane
+        is too small for it; open a msg that is not collapsed"""
         msg = MsgProxy(self.model.current_msg)
         msgs, key = self.view.msgs, (msg.chat_id, msg.msg_id)
-        if (
-            not config.AUTO_EXPAND_SELECTED_MSG
-            and key in msgs.cut_msgs
-            and msgs.expanded != key
-        ):
-            msgs.expanded = key
-            return self.render_msgs()
+        if not config.AUTO_EXPAND_SELECTED_MSG and key in msgs.cut_msgs:
+            if key not in msgs.tall_msgs and msgs.expanded != key:
+                msgs.expanded = key
+                return self.render_msgs()
+            if self._page_text(msg):
+                return None
         self.open_current_msg()
 
     def play_msg(self, msg: MsgProxy) -> None:

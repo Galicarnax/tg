@@ -1046,6 +1046,8 @@ class MsgView:
     expanded: tuple[int, int] | None = None
     expand_all = False
     cut_msgs: frozenset[tuple[int, int]] = frozenset()
+    # those of them that the pane is too small for, even in full
+    tall_msgs: frozenset[tuple[int, int]] = frozenset()
 
     def __init__(
         self,
@@ -1083,6 +1085,12 @@ class MsgView:
         if self.expand_all or (is_selected and (auto or self.expanded == key)):
             return None
         return config.MSG_MAX_LINES
+
+    def _note_cut(self, msg_proxy: MsgProxy, tall: bool) -> None:
+        key = (msg_proxy.chat_id, msg_proxy.msg_id)
+        self.cut_msgs |= {key}
+        if tall:
+            self.tall_msgs |= {key}
 
     def _get_flags(self, msg_proxy: MsgProxy) -> str:
         return self._flag_glyphs(msg_proxy)
@@ -1217,7 +1225,7 @@ class MsgView:
         if limit is None or limit > pane_limit:
             limit = pane_limit
         if limit >= 1 and len(body) > limit:
-            self.cut_msgs |= {(msg_proxy.chat_id, msg_proxy.msg_id)}
+            self._note_cut(msg_proxy, len(body) > pane_limit)
             hidden = len(body) - limit + 1
             more = truncate_to_len(f"… +{hidden} lines", body_width)
             body = body[: limit - 1] + [[(more, DIM)]]
@@ -1353,7 +1361,7 @@ class MsgView:
         if limit is None or limit > pane_limit:
             limit = pane_limit
         if limit >= 1 and len(text_rows) > limit:
-            self.cut_msgs |= {(msg_proxy.chat_id, msg_proxy.msg_id)}
+            self._note_cut(msg_proxy, len(text_rows) > pane_limit)
             hidden = len(text_rows) - limit + 1
             more = truncate_to_len(f"… +{hidden} lines", body_w)
             text_rows = text_rows[: limit - 1] + [[(more, DIM)]]
@@ -1611,7 +1619,7 @@ class MsgView:
         pinned: str = "",
     ) -> None:
         self.win.erase()
-        self.cut_msgs = frozenset()
+        self.cut_msgs = self.tall_msgs = frozenset()
         current = next((msg for i, msg in msgs if i == current_msg_idx), {})
         if self.expanded != (current.get("chat_id"), current.get("id")):
             # a msg is shown in full only while it is selected

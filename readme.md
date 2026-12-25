@@ -398,6 +398,8 @@ MSG_MAX_LINES = 10
 
 # False keeps the selected msg collapsed as well: `l` shows it in full until
 # `h` collapses it or another msg is selected, the next `l` opens it as usual.
+# When the pane is too small for the msg, `l` shows its text or the caption
+# of its file in VIEW_TEXT_CMD instead; Enter opens the file.
 # `L` shows all msgs in full and `H` collapses them again, with either value
 AUTO_EXPAND_SELECTED_MSG = True
 

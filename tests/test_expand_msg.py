@@ -19,6 +19,13 @@ def long_msg(msg_id: int = 5, body: str = LONG) -> dict[str, Any]:
     return text_msg(body, id=msg_id, chat_id=CHAT, sender_id={"user_id": 2})
 
 
+def photo_content(caption: str) -> dict[str, Any]:
+    content: dict[str, Any] = {"@type": "messagePhoto", "photo": {"sizes": []}}
+    if caption:
+        content["caption"] = {"text": caption, "entities": []}
+    return content
+
+
 def make_view(height: int = 20) -> MsgView:
     view = MsgView.__new__(MsgView)
     view.h, view.w = height, 60
@@ -71,6 +78,7 @@ class ViewTest(ExpandCase):
     def test_other_msgs_are_collapsed_and_known_as_cut(self) -> None:
         self.assertEqual(self.shown(selected=False), (3, True))
         self.assertEqual(self.view.cut_msgs, {KEY})
+        self.assertEqual(self.view.tall_msgs, frozenset())
 
     def test_selected_msg_stays_collapsed_when_turned_off(self) -> None:
         with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
@@ -98,6 +106,13 @@ class ViewTest(ExpandCase):
         rows = self.rows(selected=True)
         self.assertTrue(any("… +" in row for row in rows))
         self.assertEqual(self.view.cut_msgs, {KEY})
+        self.assertEqual(self.view.tall_msgs, {KEY})
+
+    def test_collapsed_msg_longer_than_the_pane_is_known_as_tall(self) -> None:
+        self.view = make_view(height=8)
+        with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
+            self.rows(selected=True)
+        self.assertEqual(self.view.tall_msgs, {KEY})
 
     def test_short_msg_is_not_cut(self) -> None:
         with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
@@ -137,15 +152,19 @@ class DrawTest(unittest.TestCase):
 
     def test_cut_msgs_are_those_of_the_last_draw(self) -> None:
         view = make_view()
-        view.cut_msgs = frozenset({(CHAT, 99)})
+        view.cut_msgs = view.tall_msgs = frozenset({(CHAT, 99)})
         self.draw(view, 0)
         self.assertEqual(view.cut_msgs, frozenset())
+        self.assertEqual(view.tall_msgs, frozenset())
 
 
 class KeysTest(unittest.TestCase):
     def setUp(self) -> None:
         self.msgs = SimpleNamespace(
-            cut_msgs=frozenset({KEY}), expanded=None, expand_all=False
+            cut_msgs=frozenset({KEY}),
+            tall_msgs=frozenset(),
+            expanded=None,
+            expand_all=False,
         )
         self.model = MagicMock()
         self.model.current_msg = long_msg()
@@ -215,6 +234,45 @@ class KeysTest(unittest.TestCase):
         self.render.assert_not_called()
         self.assertEqual(len(self.paged()), 1)
 
+    def test_l_shows_a_msg_too_tall_for_the_pane_in_the_pager(self) -> None:
+        self.msgs.tall_msgs = frozenset({KEY})
+        self.press("l", expand=False)
+        self.assertIsNone(self.msgs.expanded)
+        self.render.assert_not_called()
+        self.assertEqual(self.paged()[0].args, ("less", LONG))
+        self.open.assert_not_called()
+
+    def test_l_shows_a_tall_caption_in_the_pager_and_enter_opens_the_file(self) -> None:
+        self.msgs.tall_msgs = frozenset({KEY})
+        self.model.current_msg = {**long_msg(), "content": photo_content(LONG)}
+        self.press("l", expand=False)
+        self.assertEqual(self.paged()[0].args, ("less", LONG))
+        self.open.assert_not_called()
+        self.press("^J", expand=False)
+        self.assertEqual(len(self.paged()), 1)
+        self.open.assert_called_once()
+
+    def test_l_expands_a_caption_that_fits_the_pane(self) -> None:
+        self.model.current_msg = {**long_msg(), "content": photo_content(LONG)}
+        self.press("l", expand=False)
+        self.assertEqual(self.msgs.expanded, KEY)
+        self.assertEqual(self.paged(), [])
+        self.open.assert_not_called()
+
+    def test_l_opens_a_tall_msg_that_has_no_text(self) -> None:
+        self.msgs.tall_msgs = frozenset({KEY})
+        self.model.current_msg = {**long_msg(), "content": photo_content("")}
+        self.press("l", expand=False)
+        self.assertEqual(self.paged(), [])
+        self.open.assert_called_once()
+
+    def test_l_keeps_opening_tall_msgs_when_selected_msgs_expand(self) -> None:
+        self.msgs.tall_msgs = frozenset({KEY})
+        self.model.current_msg = {**long_msg(), "content": photo_content(LONG)}
+        self.press("l", expand=True)
+        self.assertEqual(self.paged(), [])
+        self.open.assert_called_once()
+
     def test_l_opens_a_msg_that_is_not_cut(self) -> None:
         self.msgs.cut_msgs = frozenset()
         self.press("l", expand=False)
@@ -249,12 +307,7 @@ class KeysTest(unittest.TestCase):
         self.open.assert_called_once()
 
     def test_enter_opens_the_file_of_a_msg_with_a_cut_caption(self) -> None:
-        content = {
-            "@type": "messagePhoto",
-            "photo": {"sizes": []},
-            "caption": {"text": LONG, "entities": []},
-        }
-        self.model.current_msg = {**long_msg(), "content": content}
+        self.model.current_msg = {**long_msg(), "content": photo_content(LONG)}
         self.press("^J", expand=False)
         self.assertEqual(self.paged(), [])
         self.open.assert_called_once()
