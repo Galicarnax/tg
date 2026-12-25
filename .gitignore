@@ -11,3 +11,6 @@ tg.egg-info/
 !.gitignore
 !.github/
 !.dockerignore
+/pkg/
+/src/
+*.pkg.tar.*
