@@ -1183,6 +1183,11 @@ class Controller:
         resume = self.resume
         if resume and (resume["chat_id"], resume["msg_id"]) == finished:
             self.forget_resume()
+        kinds = config.PLAY_NEXT
+        if not isinstance(kinds, (tuple, list, set, frozenset)):
+            kinds = PLAYABLE if kinds else ()
+        if self.playing_kind not in kinds:
+            return
         if self.player.key == finished and not self.player.playing:
             self.play_neighbour(1, quiet=True)
 
