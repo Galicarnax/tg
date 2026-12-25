@@ -290,6 +290,7 @@ def update_file(controller: Controller, update: dict[str, Any]) -> None:
     if proxy.is_downloaded:
         controller.model.downloads.pop(file_id)
         controller.model.streamed.discard(file_id)
+        controller.open_downloaded(file_id, proxy)
 
 
 @update_handler("updateMessageContentOpened")

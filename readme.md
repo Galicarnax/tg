@@ -233,6 +233,18 @@ FILE_PICKER_CMD = "yazi --chooser-file={file_path}"
 
 MAILCAP_FILE = os.path.expanduser("~/.config/mailcap")
 
+# Enter on a text msg opens it with the mailcap handler, False does nothing
+OPEN_TEXT_MSGS = True
+
+# open files in the background with DEFAULT_OPEN (xdg-open or open) instead of
+# the mailcap handler: tg stays on screen
+OPEN_DETACHED = False
+# DEFAULT_OPEN = "xdg-open {file_path}"
+
+# Enter on a file that isn't downloaded yet starts the download; with
+# OPEN_DETACHED the file also opens once it's here
+DOWNLOAD_ON_OPEN = False
+
 DOWNLOAD_DIR = os.path.expanduser("~/Downloads/")  # copy file to this dir
 
 # max cache size, checked at start and after downloads at most once an hour, least recently opened go first; None for no limit. "storage usage" in the ; palette shows it

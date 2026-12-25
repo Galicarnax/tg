@@ -78,6 +78,10 @@ if _os_name == _linux:
 else:
     COPY_CMD = "pbcopy"
 
+OPEN_TEXT_MSGS = True
+OPEN_DETACHED = False
+DOWNLOAD_ON_OPEN = False
+
 CHAT_FLAGS: dict[str, str] = {}
 MSG_KIND_GLYPHS: dict[str, str] = {}
 MOUSE = True

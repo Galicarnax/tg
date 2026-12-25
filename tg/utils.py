@@ -322,6 +322,17 @@ def notify(
     threading.Thread(target=run_quietly, args=(args, "NOTIFY_CMD"), daemon=True).start()
 
 
+def open_detached(file_path: str) -> None:
+    """Open a file with DEFAULT_OPEN in the background, tg stays on screen"""
+    cmd = config.DEFAULT_OPEN.format(file_path=shlex.quote(file_path))
+    threading.Thread(
+        target=run_quietly,
+        args=(cmd, "DEFAULT_OPEN"),
+        kwargs={"shell": True},
+        daemon=True,
+    ).start()
+
+
 def run_quietly(
     args: str | list[str],
     name: str,

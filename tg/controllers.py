@@ -52,6 +52,7 @@ from tg.utils import (
     is_no,
     is_yes,
     notify,
+    open_detached,
     parse_size,
     query_background,
     suspend,
@@ -175,6 +176,7 @@ class Controller:
         self.loading_saved = False
         self.unread_loading: set[int] = set()
         self.unread_report: set[int] = set()
+        self.pending_open: set[int] = set()
         self.mentions: dict[str, int] = {}
         atexit.register(self.remember)
         self.player.on_end = self.auto_next
@@ -1022,6 +1024,8 @@ class Controller:
 
     def _open_msg(self, msg: MsgProxy, cmd: str | None = None) -> None:
         if msg.is_text:
+            if cmd is None and not config.OPEN_TEXT_MSGS:
+                return
             with NamedTemporaryFile("w", suffix=".txt") as f:
                 f.write(msg.text_content)
                 f.flush()
@@ -1031,14 +1035,34 @@ class Controller:
 
         path = msg.local_path
         if not path or not msg.is_downloaded:
+            if cmd is None and config.DOWNLOAD_ON_OPEN and (file_id := msg.file_id):
+                return self.download_to_open(file_id, msg)
             self.present_info("File should be downloaded first")
             return
         chat_id = self.model.chats.id_by_index(self.model.current_chat)
         if not chat_id:
             return
         self.tg.open_message_content(chat_id, msg.msg_id)
+        if cmd is None and config.OPEN_DETACHED:
+            return open_detached(path)
         with suspend(self.view) as s:
             s.open_file(path, cmd)
+
+    def download_to_open(self, file_id: int, msg: MsgProxy) -> None:
+        if config.OPEN_DETACHED:
+            self.pending_open.add(file_id)
+            self.present_info("File started downloading, it opens when it's here")
+        else:
+            self.present_info("File started downloading, open it when it's here")
+        self.download(file_id, msg["chat_id"], msg["id"])
+
+    def open_downloaded(self, file_id: int, msg: MsgProxy) -> None:
+        if file_id not in self.pending_open:
+            return
+        self.pending_open.discard(file_id)
+        if path := msg.local_path:
+            self.tg.open_message_content(msg["chat_id"], msg.msg_id)
+            open_detached(path)
 
     @bind(msg_handler, ["!"])
     def open_msg_with_cmd(self) -> None:
