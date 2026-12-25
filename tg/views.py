@@ -7,7 +7,7 @@ import sys
 import unicodedata
 from _curses import window
 from collections.abc import Callable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from itertools import groupby
 from threading import Lock
 from types import MappingProxyType
@@ -119,6 +119,7 @@ PREVIEW_TITLE = 80
 PREVIEW_DESCRIPTION = 160
 
 
+CHAT_DATE_FORMATS = {"today": "%H:%M", "year": "%d %b", "older": "%d %b %y"}
 BRIEF_DATE = 101
 BRIEF_SEEN = 94
 BRIEF_MUTED = 238
@@ -1615,12 +1616,16 @@ def get_date(chat: dict[str, Any]) -> str:
     if not last_msg:
         return "<No date>"
     dt = datetime.fromtimestamp(last_msg["date"])
-    date_fmt = "%d %b %y"
-    today = date.today()
-    if today == dt.date():
-        date_fmt = "%H:%M"
-    elif today.year == dt.year:
-        date_fmt = "%d %b"
+    formats = {**CHAT_DATE_FORMATS, **(config.CHAT_DATE_FORMATS or {})}
+    recent = timedelta(days=config.CHAT_DATE_RECENT_DAYS or 0)
+    day, today = dt.date(), date.today()
+    date_fmt = formats["older"]
+    if today == day:
+        date_fmt = formats["today"]
+    elif "yesterday" in formats and day == today - timedelta(days=1):
+        date_fmt = formats["yesterday"]
+    elif today.year == day.year or (recent and today - recent <= day <= today):
+        date_fmt = formats["year"]
     return dt.strftime(date_fmt)
 
 

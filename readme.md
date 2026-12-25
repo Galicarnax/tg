@@ -238,6 +238,14 @@ CACHE_SIZE = "5GB"
 DATE_FORMAT = "%d.%m.%Y"
 TODAY_LABEL = "Today"  # e.g. "Hoy", "Сегодня"
 
+# chat list dates by the age of the last msg: "today", "year" (this year) and
+# "older" default to the formats below, "yesterday" is optional
+CHAT_DATE_FORMATS = {"today": "%H:%M", "year": "%d %b", "older": "%d %b %y"}
+# CHAT_DATE_FORMATS = {"yesterday": "yestd", "year": "%d%b", "older": "%b%y"}
+# use the "year" format for last year's dates too when they are newer than
+# this many days, e.g. 330
+CHAT_DATE_RECENT_DAYS = 0
+
 # title of the chat with yourself
 SAVED_MESSAGES = "Saved Messages"
 

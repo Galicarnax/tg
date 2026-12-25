@@ -132,6 +132,8 @@ REACTION_MINE_BG: int | None = 24
 
 DATE_FORMAT = "%d.%m.%Y"
 TODAY_LABEL = "Today"
+CHAT_DATE_FORMATS: dict[str, str] = {}
+CHAT_DATE_RECENT_DAYS = 0
 SAVED_MESSAGES = "Saved Messages"
 TERMINAL_TITLE: str | None = "tg"
 TERMINAL_TITLE_UNREAD = "tg • {unread} • {last_event:.40}"
