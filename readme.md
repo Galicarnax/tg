@@ -384,6 +384,10 @@ BUTTON_FZF_OPTS = (
 # collapse longer messages unless selected, None shows them in full
 MSG_MAX_LINES = 10
 
+# line above a forwarded msg that names who it is from, e.g.
+# "Forwarded from {name}" or "↪ {name}"; empty shows no such line
+FORWARDED_FROM = ""
+
 # reshape Arabic/Persian text for terminals without BiDi support (needs tg[rtl])
 RTL_RESHAPE = False
 

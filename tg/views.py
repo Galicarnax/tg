@@ -1117,7 +1117,8 @@ class MsgView:
         return lines
 
     def _msg_lines(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
-        lines = self._reply_block(msg_proxy, width)
+        lines = self._forward_line(msg_proxy, width)
+        lines += self._reply_block(msg_proxy, width)
         if msg_proxy.is_message and msg_proxy.is_text:
             lines += format_text(msg_proxy.text_content, msg_proxy.text_entities)
         elif msg_proxy.content_type == "emoji":
@@ -1206,6 +1207,20 @@ class MsgView:
     def _is_marked(self, msg_proxy: MsgProxy) -> bool:
         chat = self.model.chats.chats[self.model.current_chat]
         return msg_proxy.msg_id in self.model.selected[chat["id"]]
+
+    def _forward_line(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
+        label = config.FORWARDED_FROM
+        name = forwarded_from(msg_proxy, self.model.users) if label else ""
+        if not name:
+            return []
+        try:
+            text = label.format(name=name)
+        except (KeyError, IndexError, ValueError):
+            text = f"{label} {name}"
+        row_width = max(width - 1, 4)
+        if string_len_dwc(text) > row_width:
+            text = truncate_to_len(text, row_width - 1) + "…"
+        return [[(text, DIM | ITALIC)]]
 
     def _reply_block(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
         reply_to = msg_proxy.reply_msg_id
@@ -1782,6 +1797,24 @@ def read_point(chat: dict[str, Any]) -> int:
     if chat.get("unread_count"):
         return mark
     return max(mark, (chat.get("last_message") or {}).get("id", 0))
+
+
+def forwarded_from(msg: MsgProxy, users: UserModel) -> str:
+    """Name of the user, chat or channel a forwarded msg comes from"""
+    origin = (msg.forward or {}).get("origin") or {}
+    kind = origin.get("@type")
+    if kind == "messageOriginUser":
+        name = users.get_user_label(origin.get("sender_user_id") or 0)
+    elif kind == "messageOriginHiddenUser":
+        name = origin.get("sender_name") or ""
+    elif kind in ("messageOriginChat", "messageOriginChannel"):
+        chat_id = origin.get("sender_chat_id") or origin.get("chat_id") or 0
+        name = users.get_user_label(chat_id)
+        if name and (signature := origin.get("author_signature")):
+            name = f"{name} ({signature})"
+    else:
+        name = ""
+    return " ".join(CONTROL_RE.sub(" ", name).split())
 
 
 def cursor_row(rows: list[Line]) -> int | None:

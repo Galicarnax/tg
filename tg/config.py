@@ -135,6 +135,7 @@ TITLE_COLOR: int | None = 6
 SELECTED_STYLE = "reverse"
 
 MSG_MAX_LINES: int | None = 10
+FORWARDED_FROM: str = ""
 REACTION_BG: int | None = 238
 REACTION_MINE_BG: int | None = 24
 
