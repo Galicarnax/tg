@@ -13,6 +13,8 @@ from tg.views import (
     FLAGS,
     INDENT,
     NAME,
+    QUOTE,
+    QUOTE_COLOR_SHIFT,
     TIME,
     MsgView,
     cursor_row,
@@ -25,6 +27,7 @@ NAMES = {1: "Me", 2: "Alice", 3: "Bob"}
 CHAT = 7
 NOON = datetime.combine(date.today(), datetime.min.time()).replace(hour=12)
 FLAG_GLYPHS = {"new": "N", "unseen": "U", "seen": "", "edited": "E", "selected": "*"}
+MISSED = {"@type": "callDiscardReasonMissed"}
 FWD = {
     "@type": "messageForwardInfo",
     "origin": {"@type": "messageOriginUser", "sender_user_id": 3},
@@ -80,6 +83,8 @@ class HeaderCase(unittest.TestCase):
             ("MSG_KIND_GLYPHS", {"photo": "P", "document": "D", "call": "C"}),
             ("MSG_KIND_LABELS", {"photo": ""}),
             ("MSG_DATE_FORMATS", {}),
+            ("MSG_ARROWS", {}),
+            ("MSG_ARROW_COLORS", {}),
             ("FORWARDED_FROM", "> {name}"),
             ("MSG_MAX_LINES", 4),
             ("CURSOR_MARK", ">"),
@@ -191,7 +196,15 @@ class HeaderRowsTest(HeaderCase):
 
     def test_call(self) -> None:
         call = at(NOON, 2, {"@type": "messageCall", "is_video": False, "duration": 65})
-        self.assertEqual(self.rows(call), ["  12:00 Alice C incoming call 1:05"])
+        self.assertEqual(self.rows(call), ["  12:00 C incoming call 1:05"])
+
+    def test_call_is_one_dim_row_without_a_header(self) -> None:
+        call = at(NOON, 1, {"@type": "messageCall", "discard_reason": MISSED})
+        rows, head, user = self.view()._header_rows(MsgProxy(call), False)
+        self.assertEqual([row_text(row) for row in rows], ["  12:00 C cancelled call"])
+        self.assertTrue(all(style & DIM for _, style in rows[0][1:] if style))
+        self.assertIsNone(head)
+        self.assertEqual(user, "")
 
     def test_forwarded_from_is_in_the_header_and_not_in_the_body(self) -> None:
         rows = self.rows(text("hello", forward_info=FWD))
@@ -215,16 +228,44 @@ class HeaderRowsTest(HeaderCase):
         theirs = {**text("hi"), "chat_id": 2}
         mine = {**text("hello", sender=1), "chat_id": 2}
         self.assertEqual(self.rows(theirs), ["  12:00 ← hi"])
-        self.assertEqual(self.rows(mine), ["  12:00 Me U hello"])
+        self.assertEqual(self.rows(mine), ["  12:00 → U hello"])
         header = self.view()._header(MsgProxy(theirs), "Alice", 40)
         self.assertEqual(header[2], ("←", NAME | BOLD))
 
     def test_arrow_of_the_other_side_is_configurable(self) -> None:
         theirs = {**text("hi"), "chat_id": 2}
-        with patch.object(config, "MSG_FLAGS", {**FLAG_GLYPHS, "incoming": "<"}):
+        mine = text("hello", sender=1)
+        with patch.object(config, "MSG_ARROWS", {"incoming": "<", "outgoing": ">"}):
             self.assertEqual(self.rows(theirs), ["  12:00 < hi"])
-        with patch.object(config, "MSG_FLAGS", {**FLAG_GLYPHS, "incoming": ""}):
-            self.assertEqual(self.rows(theirs), ["  12:00 hi"])
+            self.assertEqual(self.rows(mine), ["  12:00 > U hello"])
+
+    def test_empty_arrow_shows_the_name(self) -> None:
+        theirs = {**text("hi"), "chat_id": 2}
+        mine = text("hello", sender=1)
+        with patch.object(config, "MSG_ARROWS", {"incoming": "", "outgoing": ""}):
+            self.assertEqual(self.rows(theirs), ["  12:00 Alice hi"])
+            self.assertEqual(self.rows(mine), ["  12:00 Me U hello"])
+        with patch.object(config, "MSG_ARROWS", {"outgoing": ""}):
+            self.assertEqual(self.rows(theirs), ["  12:00 ← hi"])
+
+    def test_my_msgs_have_an_arrow_in_a_group_and_others_have_names(self) -> None:
+        self.assertEqual(self.rows(text("hello", sender=1)), ["  12:00 → U hello"])
+        self.assertEqual(self.rows(text("hi", sender=3)), ["  12:00 Bob hi"])
+
+    def test_arrows_have_the_color_of_the_name_unless_one_is_set(self) -> None:
+        view = self.view()
+        theirs = MsgProxy({**text("hi"), "chat_id": 2})
+        mine = MsgProxy(text("hello", sender=1))
+        self.assertEqual(view._header(mine, "Me", 40)[2], ("→", NAME | BOLD))
+        with patch.object(config, "MSG_ARROW_COLORS", {"incoming": 4, "outgoing": 2}):
+            self.assertEqual(
+                view._header(theirs, "Alice", 40)[2],
+                ("←", QUOTE | (4 << QUOTE_COLOR_SHIFT) | BOLD),
+            )
+            self.assertEqual(
+                view._header(mine, "Me", 40)[2],
+                ("→", QUOTE | (2 << QUOTE_COLOR_SHIFT) | BOLD),
+            )
 
     def test_saved_messages_have_no_name(self) -> None:
         saved = {**text("note", sender=1), "chat_id": 1}
@@ -281,13 +322,13 @@ class HeaderFlagsTest(HeaderCase):
         self.assertEqual(self.rows(text("hi", id=100)), ["  12:00 Alice hi"])
 
     def test_my_msg_is_never_new(self) -> None:
-        self.assertEqual(self.rows(text("hi", sender=1, id=101)), ["  12:00 Me U hi"])
+        self.assertEqual(self.rows(text("hi", sender=1, id=101)), ["  12:00 → U hi"])
 
     def test_my_msg_that_was_seen(self) -> None:
         view = self.view()
         view.model.chats.chats[0]["last_read_outbox_message_id"] = 101
         rows, _, _ = view._header_rows(MsgProxy(text("hi", sender=1, id=101)), False)
-        self.assertEqual(row_text(rows[0]), "  12:00 Me hi")
+        self.assertEqual(row_text(rows[0]), "  12:00 → hi")
 
     def test_edited_and_new(self) -> None:
         rows = self.rows(text("hi", id=101, edit_date=5))

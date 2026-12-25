@@ -117,7 +117,7 @@ HEADER_INDENT = 2
 BODY_INDENT = 3
 FILLER = INDENT | HLINE
 NEW_GLYPH = "●"
-INCOMING_GLYPH = "←"
+MSG_ARROWS = {"incoming": "←", "outgoing": "→"}
 MSG_DATE_FORMATS = {"today": "%H:%M", "year": "%d%b %H:%M", "older": "%d%b%y %H:%M"}
 SCROLL_OFF = 3
 QUOTE_COLOR_SHIFT = 16
@@ -1230,16 +1230,32 @@ class MsgView:
             flags.append((f" {mark}" if flags[0][0] else mark, FLAGS | BOLD))
         return [(text, style) for text, style in flags if text]
 
+    def _header_name(self, msg_proxy: MsgProxy, user: str) -> tuple[str, int]:
+        """Name of the sender for a header, or the arrow that stands for it"""
+        chat_id = msg_proxy.chat_id
+        sender = (msg_proxy.msg.get("sender_id") or {}).get("user_id")
+        mine = sender is not None and self.model.is_me(sender)
+        if msg_proxy.sender_id == chat_id and (sender is None or mine):
+            # a post of a channel or a saved msg: the title has the name
+            return "", NAME | BOLD
+        if mine:
+            side = "outgoing"
+        elif sender == chat_id:
+            side = "incoming"
+        else:
+            return user, NAME | BOLD
+        arrow = {**MSG_ARROWS, **(config.MSG_ARROWS or {})}.get(side)
+        if not arrow:
+            return user, NAME | BOLD
+        color = (config.MSG_ARROW_COLORS or {}).get(side)
+        if color is None:
+            return arrow, NAME | BOLD
+        return arrow, QUOTE | (color << QUOTE_COLOR_SHIFT) | BOLD
+
     def _header(self, msg_proxy: MsgProxy, user: str, width: int) -> Line:
         """Time, name, kind, who it is forwarded from and flags of a msg"""
         when = msg_date(msg_proxy.date, date.today())
-        name = user if msg_proxy.sender_id != msg_proxy.chat_id else ""
-        sender = msg_proxy.msg.get("sender_id") or {}
-        if sender.get("user_id") == msg_proxy.chat_id and not self.model.is_me(
-            msg_proxy.chat_id
-        ):
-            # the other side of a private chat, the title has the name
-            name = config.MSG_FLAGS.get("incoming", INCOMING_GLYPH)
+        name, name_style = self._header_name(msg_proxy, user)
         kind: Line = []
         if is_media(msg_proxy):
             kind = strip_line(media_line(msg_proxy, self._play_state(msg_proxy)))
@@ -1251,7 +1267,7 @@ class MsgView:
         def parts() -> list[Line]:
             found: list[Line] = [
                 [(when, TIME)],
-                [(name, NAME | BOLD)],
+                [(name, name_style)],
                 kind,
                 [(fwd, DIM | ITALIC)],
             ]
@@ -1283,7 +1299,10 @@ class MsgView:
         head_w = max(self.w - 1 - HEADER_INDENT, 1)
         body_w = max(self.w - 1 - BODY_INDENT, 1)
         lead: Line = [(" " * HEADER_INDENT, INDENT)]
-        if text := service_text(msg_proxy, self.model.users):
+        text = service_text(msg_proxy, self.model.users)
+        if text is None and msg_proxy.content_type == "call":
+            text = "".join(part for part, _ in strip_line(media_line(msg_proxy)))
+        if text:
             if self._is_marked(msg_proxy):
                 mark = config.MSG_FLAGS.get("selected", icons.MSG_FLAGS["selected"])
                 text = f"{mark} {text}"
