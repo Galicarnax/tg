@@ -690,6 +690,8 @@ class Controller:
 
     @bind(msg_handler, ["^G", "^["])
     def discard_selected_msgs(self) -> None:
+        if self.stop_playing():
+            return
         chat_id = self.model.chats.id_by_index(self.model.current_chat)
         if not chat_id:
             return
@@ -1382,6 +1384,18 @@ class Controller:
     def stop_player(self) -> None:
         self.remember()
         self.player.stop()
+
+    def stop_playing(self) -> bool:
+        """Stop what plays or is paused if ESC_STOPS_PLAYER, False if nothing is"""
+        if not config.ESC_STOPS_PLAYER or not self.player.playing:
+            return False
+        self.stop_player()
+        return True
+
+    @bind(chat_handler, ["^["])
+    def stop_playing_from_chats(self) -> None:
+        """Stop the player, with ESC_STOPS_PLAYER"""
+        self.stop_playing()
 
     def go_to_playing(self) -> None:
         if not self.player.key:

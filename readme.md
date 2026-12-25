@@ -203,6 +203,10 @@ VOICE_SPEED = 1.5
 # kinds of msgs after which the next one of the same kind in the chat plays
 # by itself; ("audio",) stops after a voice msg, () stops after any
 PLAY_NEXT = ("voice", "audio")
+
+# <Esc> stops what plays or is paused, in the chat list and in msgs; in msgs
+# it discards the selection as before when nothing plays (so does ^G)
+ESC_STOPS_PLAYER = False
 PLAYER_KEY = "."
 
 # opens the command palette in fzf

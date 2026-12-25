@@ -89,6 +89,7 @@ MSG_KIND_GLYPHS: dict[str, str] = {}
 MOUSE = True
 BACKGROUND_AUDIO = True
 PLAY_NEXT: tuple[str, ...] = ("voice", "audio")
+ESC_STOPS_PLAYER = False
 VOICE_SPEED = 1.5
 PLAYER_KEY = "."
 PALETTE_KEY = ";"
