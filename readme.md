@@ -384,6 +384,15 @@ BUTTON_FZF_OPTS = (
 # collapse longer messages unless selected, None shows them in full
 MSG_MAX_LINES = 10
 
+# command that draws the photo of a chat (`c`) or of a msg sender (`u`) in
+# the terminal, above the info; what does not fit on the screen goes to the
+# pager after a key press (`q` closes). {cols}x{rows} is the space for it:
+# the width of the terminal and AVATAR_ROWS, at most half of its height.
+# The command has to draw from the top left corner, e.g. for kitty:
+# AVATAR_CMD = "kitten icat --align left --place {cols}x{rows}@0x0 {file_path}"
+AVATAR_CMD = None
+AVATAR_ROWS = 12
+
 # line above a forwarded msg that names who it is from, e.g.
 # "Forwarded from {name}" or "↪ {name}"; empty shows no such line
 FORWARDED_FROM = ""
