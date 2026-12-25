@@ -525,6 +525,9 @@ class StatusView:
                 self.win.erase()
                 line, cursor = scroll_line(ed, prefix, self.w)
                 self.win.addstr(0, 0, line)
+                if prefix and config.PROMPT_COLOR is not None:
+                    attr = get_color(config.PROMPT_COLOR, -1) | bold
+                    self.win.addstr(0, 0, prefix, attr)
                 self.win.move(0, min(cursor, max(self.w - 1, 0)))
                 self.win.refresh()
                 try:

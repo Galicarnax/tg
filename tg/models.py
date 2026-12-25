@@ -860,7 +860,7 @@ class ChatModel:
         self.chat_ids: set[int] = set()
         self.have_full_chat_list = False
         self.chats_limit = 0
-        self.title: str = "Chats"
+        self.title: str = config.CHATS_TITLE
         self.found_chats: list[int] = []
         self.found_chat_idx: int = 0
         self.scopes_muted: dict[str, bool] = {}

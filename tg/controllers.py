@@ -757,7 +757,8 @@ class Controller:
         else:
             self.present_info("Message wasn't sent")
 
-    def type_msg(self, chat_id: int, prefix: str = "❯ ") -> str | None:
+    def type_msg(self, chat_id: int, prefix: str | None = None) -> str | None:
+        prefix = config.PROMPT if prefix is None else prefix
         self.tg.send_chat_action(chat_id, ChatAction.chatActionTyping)
         editor = Editor(self.sent_texts(chat_id))
         self.mentions = {}
@@ -1945,7 +1946,7 @@ class Controller:
             if unread or event
             else config.TERMINAL_TITLE or ""
         )
-        if unread:
+        if unread and title:
             full = f"{title} ({unread} unread)"
             title = full if len(full) < self.view.chats.w else f"{title} ({unread})"
         self.view.chats.draw(selected_chat, chats, title)

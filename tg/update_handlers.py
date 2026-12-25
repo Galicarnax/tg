@@ -337,7 +337,7 @@ def update_connection_state(controller: Controller, update: dict[str, Any]) -> N
         # state exists, but when it's "Ready" we want to show "Chats"
         # "connectionStateReady": "Ready",
     }
-    controller.model.chats.title = states.get(state, "Chats")
+    controller.model.chats.title = states.get(state, config.CHATS_TITLE)
     controller.render_chats()
 
 

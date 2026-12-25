@@ -249,6 +249,14 @@ CHAT_DATE_RECENT_DAYS = 0
 # title of the chat with yourself
 SAVED_MESSAGES = "Saved Messages"
 
+# title above the chat list; an empty one also drops the unread chats count
+CHATS_TITLE = "Chats"
+
+# prompt for writing a msg, and a color (0-255) for the prompts of the input
+# line, None leaves them uncolored
+PROMPT = "❯ "
+PROMPT_COLOR = None
+
 # hooks run for the open chat: they get its last msgs as JSON on stdin and
 # print {"type": "note", "msg_id": 123, "text": "..."} lines shown under msgs
 HOOKS = [
