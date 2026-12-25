@@ -121,6 +121,8 @@ UNREAD_COLOR: int | None = None
 OPEN_AT_UNREAD = False
 
 CHAT_ROWS = 2
+CHAT_PREVIEW = True
+CURSOR_MARK = ""
 
 SELECTED_STYLE = "reverse"
 

@@ -291,6 +291,14 @@ OPEN_AT_UNREAD = False
 # lines per chat in the chat list: 2 puts the preview under the title, 1 is compact
 CHAT_ROWS = 2
 
+# False drops the message preview: one line per chat with the date, one char for
+# last seen (* online, s m h H d D w M y for how long ago, ? hidden, - none),
+# the title and [unread count] (U your msg is not read yet, M muted)
+CHAT_PREVIEW = True
+
+# mark in front of the selected chat when CHAT_PREVIEW is off, e.g. "▶"
+CURSOR_MARK = ""
+
 # highlight of the selected chat/message: reverse, bold, underline, dim, standout,
 # bg:N for a background color (0-255, e.g. "bg:236" for dark grey), or combined like "bg:236+bold"
 SELECTED_STYLE = "reverse"

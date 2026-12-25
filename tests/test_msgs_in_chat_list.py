@@ -11,7 +11,8 @@ from tg.views import ChatView, MsgView
 
 class ChatsSizeTest(unittest.TestCase):
     def test_half_the_screen_by_default(self) -> None:
-        self.assertEqual(Controller.chats_chat_size(), 0.5)
+        with patch.object(config, "MSGS_IN_CHAT_LIST", True):
+            self.assertEqual(Controller.chats_chat_size(), 0.5)
 
     def test_whole_screen_without_msgs(self) -> None:
         with patch.object(config, "MSGS_IN_CHAT_LIST", False):

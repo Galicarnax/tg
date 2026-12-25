@@ -118,6 +118,11 @@ PREVIEW_TITLE = 80
 PREVIEW_DESCRIPTION = 160
 
 
+BRIEF_DATE = 101
+BRIEF_SEEN = 94
+BRIEF_MUTED = 238
+BRIEF_FLAGS = {"unseen": "U", "muted": "M"}
+
 MAX_KEYBINDING_LENGTH = 5
 MULTICHAR_KEYBINDINGS = ["dd", "sd", "sp", "sa", "sv", "sn", "Cs", "Cg"]
 
@@ -723,7 +728,7 @@ class ChatView:
 
     @staticmethod
     def _rows() -> int:
-        return 2 if config.CHAT_ROWS > 1 else 1
+        return 2 if config.CHAT_ROWS > 1 and config.CHAT_PREVIEW else 1
 
     def _msg_color(self, is_selected: bool = False) -> int:
         return selected_color(white, is_selected)
@@ -776,7 +781,9 @@ class ChatView:
             if is_selected and SELECTED_BG is not None:
                 for row in range(rows):
                     self.win.addstr(y + row, 0, " " * width, self._msg_color(True))
-            if rows == 2:
+            if not config.CHAT_PREVIEW:
+                self._draw_brief_row(y, width, chat, is_selected, date_width)
+            elif rows == 2:
                 self._draw_two_rows(y, width, chat, is_selected)
             else:
                 self._draw_one_row(y, width, chat, is_selected, date_width)
@@ -874,6 +881,49 @@ class ChatView:
                 y, x, f" {sender}:", self._sender_attr(chat, sender, is_selected), end
             )
         self._put(y, x, f" {text or ''}", self._preview_attr(is_selected), end)
+
+    def _draw_brief_row(
+        self,
+        y: int,
+        width: int,
+        chat: dict[str, Any],
+        is_selected: bool,
+        date_width: int,
+    ) -> None:
+        title = reshape_rtl(self.model.chat_title(chat))
+        x = 0
+        if mark := config.CURSOR_MARK:
+            cursor = mark if is_selected else " " * string_len_dwc(mark)
+            x = self._put(
+                y, x, f"{cursor} ", selected_color(yellow, is_selected), width
+            )
+        x = self._put(
+            y,
+            x,
+            f"{get_date(chat):<{date_width}} ",
+            selected_color(BRIEF_DATE, is_selected),
+            width,
+        )
+        seen = self.model.users.last_seen(chat["id"])
+        x = self._put(y, x, f"{seen} ", selected_color(BRIEF_SEEN, is_selected), width)
+        x = self._put(y, x, title, self._title_attr(chat, title, is_selected), width)
+        if unread := self._brief_unread(chat):
+            if self.model.chats.is_muted(chat):
+                attr = selected_color(BRIEF_MUTED, is_selected)
+            else:
+                attr = selected_color(yellow, is_selected) | bold
+            self._put(y, x, f" {unread}", attr, width)
+
+    def _brief_unread(self, chat: dict[str, Any]) -> str:
+        if chat["unread_count"]:
+            return f"[{chat['unread_count']}]"
+        if chat["is_marked_as_unread"]:
+            return "[*]"
+        flags = self._status_flags(chat)
+        for flag, label in BRIEF_FLAGS.items():
+            if flag in flags:
+                return config.CHAT_FLAGS.get(flag, label)
+        return ""
 
     def _get_last_msg_data(self, chat: dict[str, Any]) -> tuple[str | None, str | None]:
         user, last_msg = get_last_msg(chat, self.model.users)

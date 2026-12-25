@@ -656,6 +656,22 @@ def set_shorter_esc_delay(delay: int = 25) -> None:
     os.environ.setdefault("ESCDELAY", str(delay))
 
 
+def short_ago(ts: int) -> str:
+    """One letter for how long ago: s m h H within a day, d D w M y for longer"""
+    diff = datetime.now(timezone.utc) - datetime.fromtimestamp(ts, timezone.utc)
+    if diff.days < 0:
+        return ""
+    if diff.days == 0:
+        for limit, letter in ((120, "s"), (1800, "m"), (3 * 3600, "h")):
+            if diff.seconds < limit:
+                return letter
+        return "H"
+    for limit, letter in ((2, "d"), (7, "D"), (31, "w"), (365, "M")):
+        if diff.days < limit:
+            return letter
+    return "y"
+
+
 def pretty_ts(ts: int) -> str:
     now = datetime.now(timezone.utc)
     diff = now - datetime.fromtimestamp(ts, timezone.utc)

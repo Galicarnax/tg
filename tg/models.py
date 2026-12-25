@@ -23,7 +23,7 @@ from tg.tdlib import (
     result_update,
     username,
 )
-from tg.utils import copy_to_clipboard, pretty_ts
+from tg.utils import copy_to_clipboard, pretty_ts, short_ago
 
 log = logging.getLogger(__name__)
 
@@ -1382,6 +1382,24 @@ class UserModel:
             ago = pretty_ts(was_online)
             return f"last seen {ago}"
         return f"last seen {status.value}"
+
+    def last_seen(self, user_id: int) -> str:
+        """One char: * online, a letter for how long ago, ? hidden, - no status"""
+        if user_id not in self.users or self.is_bot(user_id):
+            return "-"
+        user_status = self.users[user_id]["status"]
+        try:
+            status = UserStatus[user_status["@type"]]
+        except KeyError:
+            return "!"
+        if status == UserStatus.userStatusEmpty:
+            return "!"
+        if status == UserStatus.userStatusOnline:
+            expires = user_status["expires"]
+            return "*" if expires > time.time() else short_ago(expires)
+        if status == UserStatus.userStatusOffline:
+            return short_ago(user_status["was_online"])
+        return "?"
 
     def get_user_status_order(self, user_id: int) -> int:
         if user_id not in self.users:
