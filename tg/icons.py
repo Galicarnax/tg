@@ -8,6 +8,7 @@ CHAT_FLAGS = {
     "seen": "✓✓",
     "secret": "⚷",
 }
+CHAT_TYPE_ICONS = {"group": "👥", "channel": "📢", "bot": "🤖", "private": "👤"}
 MSG_FLAGS = {
     "selected": "▣",
     "forwarded": "↪",

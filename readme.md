@@ -233,6 +233,13 @@ MY_COLOR = 10
 # out use the name colors above
 CHAT_TYPE_COLORS = {"group": 13, "channel": 11, "secret": 9, "bot": 14}
 
+# icons before the titles in the chat list, by chat type: "group", "channel",
+# "bot", "private", "secret" (the one of "private" if left out) and "saved"
+# for Saved Messages; empty shows none. tg.icons has a set to start from:
+# from tg.icons import CHAT_TYPE_ICONS  # 👥 📢 🤖 👤
+# CHAT_TYPE_ICONS = {**CHAT_TYPE_ICONS, "saved": "🔖"}
+CHAT_TYPE_ICONS = {}
+
 # user ids shown like bots (bot color and status, no last seen), e.g. [777000]
 # for Telegram's service notifications
 BOT_LIKE_USERS = []

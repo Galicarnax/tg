@@ -820,6 +820,23 @@ class ChatView:
         attr = selected_color(color, is_selected)
         return attr | bold if self._is_unread(chat) else attr
 
+    def _chat_icon(self, chat: dict[str, Any]) -> str:
+        """Icon of the type of the chat and a space, as wide for every type so
+        that titles line up; empty without CHAT_TYPE_ICONS"""
+        type_icons = config.CHAT_TYPE_ICONS or {}
+        if not type_icons:
+            return ""
+        kind = chat_kind(chat)
+        if kind == "private" and "saved" in type_icons:
+            kind = "saved" if self.model.is_me(chat["id"]) else kind
+        if kind == "private" and "bot" in type_icons:
+            kind = "bot" if self.model.users.is_bot(chat["id"]) else kind
+        if kind == "secret" and kind not in type_icons:
+            kind = "private"
+        icon = type_icons.get(kind) or ""
+        width = max(string_len_dwc(glyph) for glyph in type_icons.values())
+        return icon + " " * (width - string_len_dwc(icon) + 1)
+
     def _sender_attr(self, chat: dict[str, Any], sender: str, is_selected: bool) -> int:
         msg = chat.get("last_message") or {}
         mine = self.model.is_me(msg.get("sender_id", {}).get("user_id"))
@@ -839,7 +856,9 @@ class ChatView:
         )
         online = self._online_label(chat)
         end -= 1 + string_len_dwc(online)
-        x = self._put(y, 0, title, self._title_attr(chat, title, is_selected), end)
+        attr = self._title_attr(chat, title, is_selected)
+        x = self._put(y, 0, self._chat_icon(chat), attr, end)
+        x = self._put(y, x, title, attr, end)
         self._put(
             y, x, online, selected_color(green, is_selected), x + string_len_dwc(online)
         )
@@ -890,7 +909,9 @@ class ChatView:
             selected_color(cyan, is_selected),
             end,
         )
-        x = self._put(y, x, title, self._title_attr(chat, title, is_selected), end)
+        attr = self._title_attr(chat, title, is_selected)
+        x = self._put(y, x, self._chat_icon(chat), attr, end)
+        x = self._put(y, x, title, attr, end)
         x = self._put(
             y, x, self._online_label(chat), selected_color(green, is_selected), end
         )
@@ -925,6 +946,7 @@ class ChatView:
         seen = self.model.users.last_seen(chat["id"])
         x = self._put(y, x, f"{seen} ", selected_color(BRIEF_SEEN, is_selected), width)
         title_attr = self._title_attr(chat, title, is_selected)
+        x = self._put(y, x, self._chat_icon(chat), title_attr, width)
         if _get_action_label(self.model.users, chat):
             title_attr |= bold | reverse
         x = self._put(y, x, title, title_attr, width)
