@@ -1425,6 +1425,8 @@ class UserModel:
         return order.get(status, sys.maxsize)
 
     def is_bot(self, user_id: int) -> bool:
+        if user_id in (config.BOT_LIKE_USERS or ()):
+            return True
         user = self.get_user(user_id)
         return bool(user) and user["type"]["@type"] == "userTypeBot"
 

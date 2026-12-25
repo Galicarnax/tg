@@ -223,6 +223,10 @@ MY_COLOR = 10
 # out use the name colors above
 CHAT_TYPE_COLORS = {"group": 13, "channel": 11, "secret": 9, "bot": 14}
 
+# user ids shown like bots (bot color and status, no last seen), e.g. [777000]
+# for Telegram's service notifications
+BOT_LIKE_USERS = []
+
 FILE_PICKER_CMD = "yazi --chooser-file={file_path}"
 # FILE_PICKER_CMD = "ranger --choosefiles={file_path}"
 # FILE_PICKER_CMD = "nnn -p {file_path}"

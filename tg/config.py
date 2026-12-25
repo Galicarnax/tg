@@ -98,6 +98,7 @@ ICON_PATH = os.path.join(os.path.dirname(__file__), "resources", "tg.png")
 USERS_COLORS: tuple[int, ...] | None = None
 MY_COLOR: int | None = 10
 CHAT_TYPE_COLORS: dict[str, int] = {"group": 13, "channel": 11, "secret": 9, "bot": 14}
+BOT_LIKE_USERS: list[int] = []
 
 
 _file_pickers = {
