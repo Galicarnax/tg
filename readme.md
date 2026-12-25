@@ -204,8 +204,10 @@ VOICE_SPEED = 1.5
 # by itself; ("audio",) stops after a voice msg, () stops after any
 PLAY_NEXT = ("voice", "audio")
 
-# <Esc> stops what plays or is paused, in the chat list and in msgs; in msgs
-# it discards the selection as before when nothing plays (so does ^G)
+# <Esc> stops what plays or is paused, in the chat list and in msgs, and
+# forgets where it was: the line of the player goes away (`s` in the player
+# menu keeps the position to resume from). In msgs it discards the selection
+# as before when there is nothing to stop (so does ^G)
 ESC_STOPS_PLAYER = False
 PLAYER_KEY = "."
 

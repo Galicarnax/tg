@@ -1386,10 +1386,17 @@ class Controller:
         self.player.stop()
 
     def stop_playing(self) -> bool:
-        """Stop what plays or is paused if ESC_STOPS_PLAYER, False if nothing is"""
-        if not config.ESC_STOPS_PLAYER or not self.player.playing:
+        """Stop the player for good if ESC_STOPS_PLAYER, False if there is nothing
+        to stop. Unlike stop_player it keeps no position to resume from, so the
+        line of the player goes away"""
+        if not config.ESC_STOPS_PLAYER:
             return False
-        self.stop_player()
+        if not self.player.playing and not self.resume:
+            return False
+        if self.player.playing:
+            self.player.stop()
+        self.forget_resume()
+        self.render_player()
         return True
 
     @bind(chat_handler, ["^["])
