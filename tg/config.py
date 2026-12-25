@@ -136,6 +136,7 @@ TODAY_LABEL = "Today"
 CHAT_DATE_FORMATS: dict[str, str] = {}
 CHAT_DATE_RECENT_DAYS = 0
 SAVED_MESSAGES = "Saved Messages"
+CHAT_TITLES: dict[int | str, str] = {}
 CHATS_TITLE = "Chats"
 PROMPT = "❯ "
 PROMPT_COLOR: int | None = None

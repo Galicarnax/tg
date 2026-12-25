@@ -249,6 +249,10 @@ CHAT_DATE_RECENT_DAYS = 0
 # title of the chat with yourself
 SAVED_MESSAGES = "Saved Messages"
 
+# other titles for chats, by chat title or chat id; they show in the chat list,
+# above the msgs and when finding a chat
+CHAT_TITLES = {}  # e.g. {"Some Very Long Group Name": "work", -1001234567890: "news"}
+
 # title above the chat list; an empty one also drops the unread chats count
 CHATS_TITLE = "Chats"
 
