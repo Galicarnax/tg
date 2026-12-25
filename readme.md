@@ -384,6 +384,22 @@ BUTTON_FZF_OPTS = (
 # collapse longer messages unless selected, None shows them in full
 MSG_MAX_LINES = 10
 
+# start every msg with a header: time, name, kind of the msg with its size,
+# who it is forwarded from, and flags. The text follows on the same row when
+# it fits and goes on one column deeper. No rows for days and for unread msgs:
+# the time has the date, and unread msgs get the "new" flag of MSG_FLAGS
+MSG_HEADER = False
+
+# strftime formats for the time in a msg header, these are the defaults
+MSG_DATE_FORMATS = {
+    "today": "%H:%M",
+    "year": "%d%b %H:%M",
+    "older": "%d%b%y %H:%M",
+}
+
+# names for kinds of msgs, e.g. {"photo": ""} leaves only the icon of a photo
+MSG_KIND_LABELS = {}
+
 # command that draws the photo of a chat (`c`) or of a msg sender (`u`) in
 # the terminal, above the info; what does not fit on the screen goes to the
 # pager after a key press (`q` closes). {cols}x{rows} is the space for it:

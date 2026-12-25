@@ -113,6 +113,11 @@ ENTITY_STYLES = {
 }
 
 MSG_INDENT = 3
+HEADER_INDENT = 2
+BODY_INDENT = 3
+FILLER = INDENT | HLINE
+NEW_GLYPH = "●"
+MSG_DATE_FORMATS = {"today": "%H:%M", "year": "%d%b %H:%M", "older": "%d%b%y %H:%M"}
 SCROLL_OFF = 3
 QUOTE_COLOR_SHIFT = 16
 EDITED_GLYPH = "✎"
@@ -1067,10 +1072,13 @@ class MsgView:
             self.win.mvwin(0, self.x)
 
     def _get_flags(self, msg_proxy: MsgProxy) -> str:
+        return self._flag_glyphs(msg_proxy)
+
+    def _flag_glyphs(self, msg_proxy: MsgProxy, forwarded: bool = True) -> str:
         flags = []
         chat = self.model.chats.chats[self.model.current_chat]
 
-        if msg_proxy.forward is not None:
+        if forwarded and msg_proxy.forward is not None:
             flags.append("forwarded")
 
         mine = self.model.is_me(msg_proxy.sender_id)
@@ -1116,15 +1124,18 @@ class MsgView:
             lines += [[("▎", GUTTER)] + row for row in wrapped]
         return lines
 
-    def _msg_lines(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
-        lines = self._forward_line(msg_proxy, width)
+    def _msg_lines(
+        self, msg_proxy: MsgProxy, width: int, header: bool = False
+    ) -> list[Line]:
+        lines = [] if header else self._forward_line(msg_proxy, width)
         lines += self._reply_block(msg_proxy, width)
         if msg_proxy.is_message and msg_proxy.is_text:
             lines += format_text(msg_proxy.text_content, msg_proxy.text_entities)
         elif msg_proxy.content_type == "emoji":
             lines.append([(msg_proxy["content"]["emoji"], 0)])
         elif msg_proxy.is_message and msg_proxy.content_type:
-            lines.append(media_line(msg_proxy, self._play_state(msg_proxy)))
+            if not header:
+                lines.append(media_line(msg_proxy, self._play_state(msg_proxy)))
             lines += [[(line, 0)] for line in poll_lines(msg_proxy)]
         else:
             lines += [[(line, 0)] for line in self._parse_msg(msg_proxy).split("\n")]
@@ -1204,19 +1215,143 @@ class MsgView:
             for i, row in enumerate(body)
         ], user
 
+    def _header_flags(self, msg_proxy: MsgProxy) -> Line:
+        glyphs = []
+        mine = msg_proxy.msg.get("is_outgoing") or self.model.is_me(msg_proxy.sender_id)
+        if not mine and msg_proxy.msg_id > self.read_mark[1]:
+            glyphs.append(config.MSG_FLAGS.get("new", NEW_GLYPH))
+        glyphs.append(self._flag_glyphs(msg_proxy, forwarded=False))
+        if msg_proxy.msg.get("edit_date"):
+            glyphs.append(edited_mark())
+        flags: Line = [(" ".join(glyph for glyph in glyphs if glyph), FLAGS)]
+        if self._is_marked(msg_proxy):
+            mark = config.MSG_FLAGS.get("selected", icons.MSG_FLAGS["selected"])
+            flags.append((f" {mark}" if flags[0][0] else mark, FLAGS | BOLD))
+        return [(text, style) for text, style in flags if text]
+
+    def _header(self, msg_proxy: MsgProxy, user: str, width: int) -> Line:
+        """Time, name, kind, who it is forwarded from and flags of a msg"""
+        when = msg_date(msg_proxy.date, date.today())
+        name = user if msg_proxy.sender_id != msg_proxy.chat_id else ""
+        kind: Line = []
+        if is_media(msg_proxy):
+            kind = strip_line(media_line(msg_proxy, self._play_state(msg_proxy)))
+        fwd = self._forward_text(msg_proxy)
+        if not fwd and msg_proxy.forward is not None:
+            fwd = config.MSG_FLAGS.get("forwarded", icons.MSG_FLAGS["forwarded"])
+        flags = self._header_flags(msg_proxy)
+
+        def parts() -> list[Line]:
+            found: list[Line] = [
+                [(when, TIME)],
+                [(name, NAME | BOLD)],
+                kind,
+                [(fwd, DIM | ITALIC)],
+            ]
+            return [part for part in found if line_width(part)]
+
+        def excess() -> int:
+            return sum(line_width(p) + 1 for p in parts()) - 1 - room
+
+        # flags are always shown, long names give way to them
+        room = width - (line_width(flags) + 1 if flags else 0)
+        if excess() > 0:
+            kind = shorten_details(kind, msg_proxy.file_name, excess())
+        if excess() > 0:
+            fwd = shorten(fwd, excess())
+        if excess() > 0:
+            name = shorten(name, excess())
+        header: Line = []
+        for part in parts():
+            header += [(" ", 0), *part] if header else part
+        header = strip_line(clip_line(header, room), " ·")
+        if flags:
+            header += [(" ", 0), *flags] if header else flags
+        return clip_line(header, width)
+
+    def _header_rows(
+        self, msg_proxy: MsgProxy, is_selected: bool
+    ) -> tuple[list[Line], Line | None, str]:
+        """Rows of a msg that starts with a header, the header alone, the sender"""
+        head_w = max(self.w - 1 - HEADER_INDENT, 1)
+        body_w = max(self.w - 1 - BODY_INDENT, 1)
+        lead: Line = [(" " * HEADER_INDENT, INDENT)]
+        if text := service_text(msg_proxy, self.model.users):
+            if self._is_marked(msg_proxy):
+                mark = config.MSG_FLAGS.get("selected", icons.MSG_FLAGS["selected"])
+                text = f"{mark} {text}"
+            when = msg_date(msg_proxy.date, date.today())
+            service: Line = [(when, TIME | DIM), (" ", 0), (text, DIM | ITALIC)]
+            return [lead + clip_line(service, head_w)], None, ""
+        user = self.model.users.get_user_label(msg_proxy.sender_id)
+        header = self._header(msg_proxy, user, head_w)
+        used = line_width(header)
+        lines = self._msg_lines(msg_proxy, body_w, header=True)
+        flow = (
+            bool(lines and line_width(lines[0]))
+            and lines[0][0][0] != "▎"
+            and not msg_proxy.is_poll
+            and 0 < used < body_w - 1
+        )
+        text_rows: list[Line] = []
+        for i, line in enumerate(lines):
+            if i or not flow:
+                text_rows += wrap_spans(line, body_w)
+                continue
+            # the first row has less room: it starts where the header ends
+            filler: Line = [("x" * (used - 1) + " ", FILLER)]
+            first, *rest = wrap_spans(filler + line, body_w)
+            first = [span for span in first if span[1] != FILLER]
+            flow = bool(line_width(first))
+            text_rows += [first, *rest] if flow else rest
+        text_rows += note_lines(self.msg_notes.get(msg_proxy.msg_id, []), body_w)
+        reactions = reactions_line(msg_proxy.reactions)
+        extra = wrap_spans(reactions, body_w) if reactions else []
+        extra = buttons_rows(msg_buttons(msg_proxy), body_w) + extra
+        extra = extra[: max(self.body_h - 2 - self.top, 0)]
+        pane_limit = self.body_h - self.top - len(extra) - (0 if flow else 1)
+        limit = config.MSG_MAX_LINES if not is_selected else None
+        if limit is None or limit > pane_limit:
+            limit = pane_limit
+        if limit >= 1 and len(text_rows) > limit:
+            hidden = len(text_rows) - limit + 1
+            more = truncate_to_len(f"… +{hidden} lines", body_w)
+            text_rows = text_rows[: limit - 1] + [[(more, DIM)]]
+        head = lead + header
+        top = head
+        if flow and text_rows:
+            top = lead + clip_line(header + [(" ", 0), *text_rows.pop(0)], head_w)
+        body = [[(" " * BODY_INDENT, INDENT), *row] for row in text_rows + extra]
+        return [top, *body], head, user
+
+    def _header_block(
+        self, pos: int, current_msg_idx: int, msgs: list[tuple[int, dict[str, Any]]]
+    ) -> tuple[list[Line], bool, int, int, Line | None]:
+        msg_idx, msg = msgs[pos]
+        proxy = MsgProxy(msg)
+        selected = msg_idx == current_msg_idx
+        rows, head, user = self._header_rows(proxy, selected)
+        color = name_color(user, self.model.is_me(proxy.sender_id))
+        return rows, selected, msg["id"], color, head
+
     def _is_marked(self, msg_proxy: MsgProxy) -> bool:
         chat = self.model.chats.chats[self.model.current_chat]
         return msg_proxy.msg_id in self.model.selected[chat["id"]]
 
-    def _forward_line(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
+    def _forward_text(self, msg_proxy: MsgProxy) -> str:
         label = config.FORWARDED_FROM
         name = forwarded_from(msg_proxy, self.model.users) if label else ""
         if not name:
-            return []
+            return ""
         try:
-            text = label.format(name=name)
+            return label.format(name=name)
         except (KeyError, IndexError, ValueError):
-            text = f"{label} {name}"
+            return f"{label} {name}"
+
+    def _forward_line(self, msg_proxy: MsgProxy, width: int) -> list[Line]:
+        text = self._forward_text(msg_proxy)
+        if not text:
+            return []
         row_width = max(width - 1, 4)
         if string_len_dwc(text) > row_width:
             text = truncate_to_len(text, row_width - 1) + "…"
@@ -1248,6 +1383,8 @@ class MsgView:
     def _msg_block(
         self, pos: int, current_msg_idx: int, msgs: list[tuple[int, dict[str, Any]]]
     ) -> tuple[list[Line], bool, int, int, Line | None]:
+        if config.MSG_HEADER:
+            return self._header_block(pos, current_msg_idx, msgs)
         msg_idx, msg = msgs[pos]
         proxy = MsgProxy(msg)
         older = MsgProxy(msgs[pos + 1][1]) if pos + 1 < len(msgs) else None
@@ -1299,6 +1436,9 @@ class MsgView:
             )
         if newer_day is not None:
             blocks.append((self._day_separator(newer_day, today), False, -1, -1, None))
+        if config.MSG_HEADER:
+            # the header has the date and the flag of an unread msg
+            blocks = [block for block in blocks if block[2] != -1]
         blocks.reverse()
         return blocks
 
@@ -1362,7 +1502,9 @@ class MsgView:
                 rows = rows[: bottom - y_top]
             if first_msg and msg_id != -1:
                 first_msg = False
-                if name_row and rows[0] is not name_row and not selected:
+                # a header replaces a row only of a msg whose top is cut off
+                sticky = clipped or not config.MSG_HEADER
+                if name_row and rows[0] is not name_row and not selected and sticky:
                     rows = [name_row] + rows[1:]
             placed.append((rows, selected, y_top, color))
         self.last_chat = chat_id
@@ -1680,7 +1822,7 @@ def media_line(
         kind, icons.MSG_KIND_GLYPHS.get(kind, msg.sticker_emoji)
     )
     line: Line = [(f"{glyph} ", KIND)] if glyph else []
-    label = KIND_LABELS.get(kind, kind)
+    label = config.MSG_KIND_LABELS.get(kind, KIND_LABELS.get(kind, kind))
     sticker = msg.sticker_emoji if glyph != msg.sticker_emoji else None
     details: list[str | None] = [msg.file_name, sticker, msg.duration]
     if preview and (msg.caption or "").strip():
@@ -1706,9 +1848,10 @@ def media_line(
         details.append(
             "↓" if download == "no" else None if download == "yes" else download
         )
-    line.append((label, BOLD))
+    if label:
+        line.append((label, BOLD))
     if info := " ".join(" · ".join(part for part in details if part).split()):
-        line.append((f" {info}", DIM))
+        line.append((f" {info}" if label else info, DIM))
     if play_state:
         icon = config.MSG_KIND_GLYPHS.get(play_state, icons.MSG_KIND_GLYPHS[play_state])
         if line and line[0][1] & KIND:
@@ -1815,6 +1958,64 @@ def forwarded_from(msg: MsgProxy, users: UserModel) -> str:
     else:
         name = ""
     return " ".join(CONTROL_RE.sub(" ", name).split())
+
+
+def msg_date(when: datetime, today: date) -> str:
+    """Time of a msg for its header, with the date unless it is of today"""
+    formats = {**MSG_DATE_FORMATS, **(config.MSG_DATE_FORMATS or {})}
+    if when.date() == today:
+        return when.strftime(formats["today"])
+    return when.strftime(formats["year" if when.year == today.year else "older"])
+
+
+def is_media(msg: MsgProxy) -> bool:
+    """Whether a msg has a kind to name: a photo, a call, a document"""
+    if (msg.is_message and msg.is_text) or msg.content_type == "emoji":
+        return False
+    return bool(msg.is_message and msg.content_type)
+
+
+def line_width(line: Line) -> int:
+    return sum(string_len_dwc(text) for text, _ in line)
+
+
+def strip_line(line: Line, chars: str = " ") -> Line:
+    """A line without the spaces at its end"""
+    line = list(line)
+    while line and not line[-1][0].strip(chars):
+        line.pop()
+    if line:
+        line[-1] = (line[-1][0].rstrip(chars), line[-1][1])
+    return line
+
+
+def clip_line(line: Line, width: int) -> Line:
+    """A line cut to at most `width` columns"""
+    clipped: Line = []
+    for text, style in line:
+        text = truncate_to_len(text, max(width, 0))
+        if text:
+            clipped.append((text, style))
+        width -= string_len_dwc(text)
+    return clipped
+
+
+def shorten(text: str, excess: int, least: int = 4) -> str:
+    """Text that is `excess` columns shorter, with … for what is cut"""
+    width = string_len_dwc(text)
+    keep = max(width - excess, least)
+    if keep >= width:
+        return text
+    return truncate_to_len(text, keep - 1) + "…"
+
+
+def shorten_details(line: Line, file_name: str | None, excess: int) -> Line:
+    """Media line with a shorter file name: the size and the download mark
+    after it stay"""
+    if not line or not file_name or file_name not in line[-1][0]:
+        return line
+    text, style = line[-1]
+    return [*line[:-1], (text.replace(file_name, shorten(file_name, excess), 1), style)]
 
 
 def cursor_row(rows: list[Line]) -> int | None:
