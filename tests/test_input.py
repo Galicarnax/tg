@@ -233,6 +233,9 @@ def typed(text: str, user_id: int) -> dict[str, Any]:
 
 class TypeMsgTest(unittest.TestCase):
     def setUp(self) -> None:
+        typing = patch.object(controllers.config, "NOTIFY_TYPING", True)
+        typing.start()
+        self.addCleanup(typing.stop)
         self.model = mock.Mock()
         self.model.msgs.lock = RLock()
         self.model.msgs.msgs = {
@@ -264,6 +267,12 @@ class TypeMsgTest(unittest.TestCase):
         self.assertEqual(self.type_msg(" hi "), "hi")
         self.assertEqual(self.history, ["mine", "later"])
         self.assertEqual(self.actions(), [ChatAction.chatActionTyping])
+
+    def test_no_typing_action_when_turned_off(self) -> None:
+        with patch.object(controllers.config, "NOTIFY_TYPING", False):
+            self.assertEqual(self.type_msg(" hi "), "hi")
+            self.assertIsNone(self.type_msg(None))
+        self.assertEqual(self.actions(), [])
 
     def test_cancel_stops_typing(self) -> None:
         self.assertIsNone(self.type_msg(None))

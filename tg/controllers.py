@@ -757,9 +757,13 @@ class Controller:
         else:
             self.present_info("Message wasn't sent")
 
+    def send_chat_action(self, chat_id: int, action: ChatAction) -> None:
+        if config.NOTIFY_TYPING:
+            self.tg.send_chat_action(chat_id, action)
+
     def type_msg(self, chat_id: int, prefix: str | None = None) -> str | None:
         prefix = config.PROMPT if prefix is None else prefix
-        self.tg.send_chat_action(chat_id, ChatAction.chatActionTyping)
+        self.send_chat_action(chat_id, ChatAction.chatActionTyping)
         editor = Editor(self.sent_texts(chat_id))
         self.mentions = {}
         chat = self.model.chats.chats[self.model.current_chat]
@@ -767,7 +771,7 @@ class Controller:
         msg = self.view.status.get_input(prefix, editor, self.pick_emoji, pick_member)
         if msg := (msg or "").strip():
             return msg
-        self.tg.send_chat_action(chat_id, ChatAction.chatActionCancel)
+        self.send_chat_action(chat_id, ChatAction.chatActionCancel)
         return None
 
     def members(
@@ -841,14 +845,14 @@ class Controller:
             self.present_info("Can't send msg in this chat")
             return
         with NamedTemporaryFile("r+", suffix=".txt") as f, suspend(self.view) as s:
-            self.tg.send_chat_action(chat_id, ChatAction.chatActionTyping)
+            self.send_chat_action(chat_id, ChatAction.chatActionTyping)
             s.call(config.LONG_MSG_CMD.format(file_path=shlex.quote(f.name)))
             with open(f.name) as input_file:
                 if msg := input_file.read().strip():
                     self.model.send_message(text=msg)
                     self.present_info("Message sent")
                 else:
-                    self.tg.send_chat_action(chat_id, ChatAction.chatActionCancel)
+                    self.send_chat_action(chat_id, ChatAction.chatActionCancel)
                     self.present_info("Message wasn't sent")
 
     @bind(msg_handler, ["dd"])

@@ -256,6 +256,9 @@ CHAT_TITLES = {}  # e.g. {"Some Very Long Group Name": "work", -1001234567890: "
 # title above the chat list; an empty one also drops the unread chats count
 CHATS_TITLE = "Chats"
 
+# let others see "typing..." while you write a msg
+NOTIFY_TYPING = True
+
 # prompt for writing a msg, and a color (0-255) for the prompts of the input
 # line, None leaves them uncolored
 PROMPT = "❯ "

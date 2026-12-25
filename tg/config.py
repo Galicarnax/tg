@@ -138,6 +138,7 @@ CHAT_DATE_RECENT_DAYS = 0
 SAVED_MESSAGES = "Saved Messages"
 CHAT_TITLES: dict[int | str, str] = {}
 CHATS_TITLE = "Chats"
+NOTIFY_TYPING = True
 PROMPT = "❯ "
 PROMPT_COLOR: int | None = None
 TERMINAL_TITLE: str | None = "tg"
