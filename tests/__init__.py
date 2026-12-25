@@ -1,8 +1,9 @@
 """Tests run with the personal config, as tg does. The tests of how msgs are
-laid out expect the layout without the header, so that one is always off here;
-the tests of the header turn it on themselves"""
+laid out expect the layout without the header and a selected msg shown in full,
+so these are set here; the tests of the other ways set them themselves"""
 
 from tg import config
 
 config.MSG_HEADER = False
 config.MSG_KIND_LABELS = {}
+config.EXPAND_SELECTED_MSG = True

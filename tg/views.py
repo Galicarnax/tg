@@ -1042,6 +1042,9 @@ class MsgView:
     last_sel = 0
     read_mark: tuple[int, int] = (0, 0)
     msg_notes: Mapping[int, list[str]] = MappingProxyType({})
+    # (chat id, msg id): the msg shown in full on request, msgs with lines left out
+    expanded: tuple[int, int] | None = None
+    cut_msgs: frozenset[tuple[int, int]] = frozenset()
 
     def __init__(
         self,
@@ -1071,6 +1074,13 @@ class MsgView:
         if width:
             self.win.resize(self.h, self.w)
             self.win.mvwin(0, self.x)
+
+    def _line_limit(self, msg_proxy: MsgProxy, is_selected: bool) -> int | None:
+        """MSG_MAX_LINES, None for the selected msg when it is shown in full"""
+        key = (msg_proxy.chat_id, msg_proxy.msg_id)
+        if is_selected and (config.EXPAND_SELECTED_MSG or self.expanded == key):
+            return None
+        return config.MSG_MAX_LINES
 
     def _get_flags(self, msg_proxy: MsgProxy) -> str:
         return self._flag_glyphs(msg_proxy)
@@ -1201,10 +1211,11 @@ class MsgView:
         reaction_rows = buttons_rows(msg_buttons(msg_proxy), body_width) + reaction_rows
         reaction_rows = reaction_rows[: max(self.body_h - 2 - self.top, 0)]
         pane_limit = self.body_h - 1 - self.top - len(reaction_rows)
-        limit = config.MSG_MAX_LINES if not is_selected else None
+        limit = self._line_limit(msg_proxy, is_selected)
         if limit is None or limit > pane_limit:
             limit = pane_limit
         if limit >= 1 and len(body) > limit:
+            self.cut_msgs |= {(msg_proxy.chat_id, msg_proxy.msg_id)}
             hidden = len(body) - limit + 1
             more = truncate_to_len(f"… +{hidden} lines", body_width)
             body = body[: limit - 1] + [[(more, DIM)]]
@@ -1336,10 +1347,11 @@ class MsgView:
         extra = buttons_rows(msg_buttons(msg_proxy), body_w) + extra
         extra = extra[: max(self.body_h - 2 - self.top, 0)]
         pane_limit = self.body_h - self.top - len(extra) - (0 if flow else 1)
-        limit = config.MSG_MAX_LINES if not is_selected else None
+        limit = self._line_limit(msg_proxy, is_selected)
         if limit is None or limit > pane_limit:
             limit = pane_limit
         if limit >= 1 and len(text_rows) > limit:
+            self.cut_msgs |= {(msg_proxy.chat_id, msg_proxy.msg_id)}
             hidden = len(text_rows) - limit + 1
             more = truncate_to_len(f"… +{hidden} lines", body_w)
             text_rows = text_rows[: limit - 1] + [[(more, DIM)]]
@@ -1597,6 +1609,11 @@ class MsgView:
         pinned: str = "",
     ) -> None:
         self.win.erase()
+        self.cut_msgs = frozenset()
+        current = next((msg for i, msg in msgs if i == current_msg_idx), {})
+        if self.expanded != (current.get("chat_id"), current.get("id")):
+            # a msg is shown in full only while it is selected
+            self.expanded = None
         self.read_mark = (chat["id"], read_point(chat))
         self.top = 2 if pinned and self.h > 6 else 1
         msg_notes: dict[int, list[str]] = {}

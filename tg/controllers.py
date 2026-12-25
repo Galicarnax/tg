@@ -1092,14 +1092,34 @@ class Controller:
         with suspend(self.view) as s:
             s.run_with_input(config.VIEW_TEXT_CMD, "\n\n".join(t for _, t in notes))
 
-    @bind(msg_handler, ["l", "^J"])
+    @bind(msg_handler, ["^J"])
     def open_current_msg(self) -> None:
         """Open msg or file with cmd in mailcap, play voice and audio"""
         msg = MsgProxy(self.model.current_msg)
         playable = msg.content_type in PLAYABLE and config.BACKGROUND_AUDIO
         if playable and self.player.available():
             return self.play_msg(msg)
+        cut = (msg.chat_id, msg.msg_id) in self.view.msgs.cut_msgs
+        if msg.is_text and cut and not config.OPEN_TEXT_MSGS:
+            # the only way to read it all
+            with suspend(self.view) as s:
+                s.run_with_input(config.VIEW_TEXT_CMD, msg.text_content)
+            return
         self._open_msg(msg)
+
+    @bind(msg_handler, ["l"])
+    def expand_or_open_msg(self) -> None:
+        """Show a collapsed msg in full, open one that is not collapsed"""
+        msg = MsgProxy(self.model.current_msg)
+        msgs, key = self.view.msgs, (msg.chat_id, msg.msg_id)
+        if (
+            not config.EXPAND_SELECTED_MSG
+            and key in msgs.cut_msgs
+            and msgs.expanded != key
+        ):
+            msgs.expanded = key
+            return self.render_msgs()
+        self.open_current_msg()
 
     def play_msg(self, msg: MsgProxy) -> None:
         key = (msg.chat_id, msg.msg_id)
