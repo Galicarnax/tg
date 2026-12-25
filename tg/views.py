@@ -25,6 +25,7 @@ from tg.colors import (
     parse_bg,
     parse_style,
     red,
+    reverse,
     white,
     yellow,
 )
@@ -796,6 +797,8 @@ class ChatView:
         type_colors = config.CHAT_TYPE_COLORS or {}
         if kind == "private" and "bot" in type_colors:
             kind = "bot" if self.model.users.is_bot(chat["id"]) else kind
+        if kind == "private" and "online" in type_colors:
+            kind = "online" if self.model.users.is_online(chat["id"]) else kind
         color = type_colors.get(kind)
         if color is None or (mine and config.MY_COLOR is not None):
             color = name_color(title, mine)
@@ -906,7 +909,10 @@ class ChatView:
         )
         seen = self.model.users.last_seen(chat["id"])
         x = self._put(y, x, f"{seen} ", selected_color(BRIEF_SEEN, is_selected), width)
-        x = self._put(y, x, title, self._title_attr(chat, title, is_selected), width)
+        title_attr = self._title_attr(chat, title, is_selected)
+        if _get_action_label(self.model.users, chat):
+            title_attr |= bold | reverse
+        x = self._put(y, x, title, title_attr, width)
         if unread := self._brief_unread(chat):
             if self.model.chats.is_muted(chat):
                 attr = selected_color(BRIEF_MUTED, is_selected)

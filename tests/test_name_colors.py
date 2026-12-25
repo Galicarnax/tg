@@ -48,16 +48,39 @@ class NameColorTest(unittest.TestCase):
 
 class ChatTypeColorTest(unittest.TestCase):
     def color(
-        self, chat_type: dict[str, Any], me: bool = False, bot: bool = False
+        self,
+        chat_type: dict[str, Any],
+        me: bool = False,
+        bot: bool = False,
+        online: bool = False,
     ) -> int:
         view = ChatView.__new__(ChatView)
         view.model = MagicMock()
         view.model.is_me.return_value = me
         view.model.users.is_bot.return_value = bot
+        view.model.users.is_online.return_value = online
         chat = {"id": 1, "type": chat_type, "is_marked_as_unread": False}
         chat["unread_count"] = 0
         with patch("tg.views.selected_color", lambda color, _: color):
             return view._title_attr(chat, "Title", False)
+
+    def test_online_color_for_private_chats(self) -> None:
+        colors = {"group": 4, "bot": 6, "private": 1, "online": 2}
+        private = {"@type": "chatTypePrivate"}
+        group = {"@type": "chatTypeBasicGroup"}
+        with (
+            patch.object(config, "CHAT_TYPE_COLORS", colors),
+            patch.object(config, "MY_COLOR", 28),
+        ):
+            self.assertEqual(self.color(private, online=True), 2)
+            self.assertEqual(self.color(private), 1)
+            self.assertEqual(self.color(private, bot=True, online=True), 6)
+            self.assertEqual(self.color(group, online=True), 4)
+            self.assertEqual(self.color(private, me=True, online=True), 28)
+
+    def test_online_ignored_without_its_color(self) -> None:
+        with patch.object(config, "CHAT_TYPE_COLORS", {"private": 1}):
+            self.assertEqual(self.color({"@type": "chatTypePrivate"}, online=True), 1)
 
     def test_colors_by_chat_type(self) -> None:
         colors = {"group": 90, "channel": 130, "secret": 124, "private": 25}

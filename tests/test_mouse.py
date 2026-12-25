@@ -49,7 +49,10 @@ class MouseTest(unittest.TestCase):
         self.backgrounds: list[bool] = []
 
     def test_slot_under_click(self) -> None:
-        with patch.object(config, "CHAT_ROWS", 2):
+        with (
+            patch.object(config, "CHAT_ROWS", 2),
+            patch.object(config, "CHAT_PREVIEW", True),
+        ):
             view = chat_view()
             self.assertEqual(view.slot_at(3, 1), 0)
             self.assertEqual(view.slot_at(3, 2), 0)

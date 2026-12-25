@@ -219,7 +219,8 @@ USERS_COLORS = None
 MY_COLOR = 10
 
 # chat list title colors by chat type: "group", "channel", "secret", "bot",
-# "private"; types left out use the name colors above
+# "private", and "online" for a private chat whose user is online; types left
+# out use the name colors above
 CHAT_TYPE_COLORS = {"group": 13, "channel": 11, "secret": 9, "bot": 14}
 
 FILE_PICKER_CMD = "yazi --chooser-file={file_path}"
@@ -293,7 +294,8 @@ CHAT_ROWS = 2
 
 # False drops the message preview: one line per chat with the date, one char for
 # last seen (* online, s m h H d D w M y for how long ago, ? hidden, - none),
-# the title and [unread count] (U your msg is not read yet, M muted)
+# the title and [unread count] (U your msg is not read yet, M muted); the title
+# is reversed while someone is typing
 CHAT_PREVIEW = True
 
 # mark in front of the selected chat when CHAT_PREVIEW is off, e.g. "▶"

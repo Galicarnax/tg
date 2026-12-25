@@ -4,7 +4,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from tg import config
-from tg.colors import bold, yellow
+from tg.colors import bold, reverse, yellow
 from tg.models import UserModel
 from tg.utils import short_ago
 from tg.views import BRIEF_MUTED, ChatView
@@ -87,6 +87,7 @@ class BriefRowTest(unittest.TestCase):
         muted: bool = False,
         mark: str = "▶",
         me: bool = False,
+        action: str | None = None,
     ) -> list[tuple[str, int]]:
         view = ChatView.__new__(ChatView)
         view.win = MagicMock()
@@ -101,6 +102,7 @@ class BriefRowTest(unittest.TestCase):
             patch("tg.views.selected_color", lambda color, _: color),
             patch("tg.views.get_date", return_value="12:30"),
             patch.object(ChatView, "_title_attr", return_value=7),
+            patch("tg.views._get_action_label", return_value=action),
         ):
             view._draw_brief_row(1, 60, chat, selected, 5)
         return [(c.args[2], c.args[3]) for c in view.win.addstr.call_args_list]
@@ -123,6 +125,11 @@ class BriefRowTest(unittest.TestCase):
 
     def test_no_cursor_column_without_a_mark(self) -> None:
         self.assertEqual(self.texts(chat(), selected=True, mark=""), "12:30 h Alice")
+
+    def test_title_is_reversed_while_typing(self) -> None:
+        self.assertIn(("Alice", 7), self.draw(chat()))
+        parts = self.draw(chat(), action="typing...")
+        self.assertIn(("Alice", 7 | bold | reverse), parts)
 
     def test_unread_count_is_bold_yellow(self) -> None:
         self.assertEqual(self.draw(chat(unread_count=3))[-1], (" [3]", yellow | bold))
