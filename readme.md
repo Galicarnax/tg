@@ -269,6 +269,10 @@ TERMINAL_TITLE_UNREAD = "tg • {unread} • {last_event:.40}"
 # show the chat list next to messages, toggle with z
 CHAT_LIST_IN_MSGS = True
 
+# show messages next to the chat list while browsing chats, False gives the
+# chat list the whole screen
+MSGS_IN_CHAT_LIST = True
+
 # chat list width next to messages, in percent of the screen (0-80, 0 hides it)
 CHAT_LIST_WIDTH = 25
 

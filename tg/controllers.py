@@ -190,6 +190,10 @@ class Controller:
         view.on_scheme_change = self.recheck_background
         view.on_background = self.set_background
 
+    @staticmethod
+    def chats_chat_size() -> float:
+        return 0.5 if config.MSGS_IN_CHAT_LIST else 1
+
     def msgs_chat_size(self) -> float:
         if not self.chat_list_in_msgs:
             return 0
@@ -1643,7 +1647,7 @@ class Controller:
         rc = self.handle(msg_handler, self.msgs_chat_size(), first)
         if rc == "QUIT":
             return rc
-        self.chat_size = 0.5
+        self.chat_size = self.chats_chat_size()
         self.resize()
 
     def jump_to_unread(self, report: bool = False) -> None:
@@ -1794,7 +1798,7 @@ class Controller:
         self.limit_cache()
         self.render_player()
         try:
-            self.handle(chat_handler, 0.5)
+            self.handle(chat_handler, self.chats_chat_size())
             self.queue.put(self.close)
         except Exception:
             log.exception("Error happened in main loop")
@@ -1950,6 +1954,9 @@ class Controller:
         self.queue.put(self._render_msgs)
 
     def _render_msgs(self) -> None:
+        if not self.view.msgs.w:
+            self.model.hide_chat()
+            return
         current_msg_idx = self.model.get_current_chat_msg_idx()
         if current_msg_idx is None:
             return

@@ -695,6 +695,8 @@ def _is_emoji(cluster: str) -> bool:
 
 
 class ChatView:
+    full = False
+
     def __init__(self, stdscr: window, model: Model) -> None:
         self.stdscr = stdscr
         self.h = 0
@@ -706,6 +708,7 @@ class ChatView:
     def resize(self, rows: int, cols: int, width: int) -> None:
         self.h = rows - 1
         self.w = width
+        self.full = width >= cols
         if width:
             self.win.resize(self.h, self.w)
 
@@ -760,7 +763,8 @@ class ChatView:
         width = self.w - 1
         rows = self._rows()
 
-        self.win.vline(0, width, curses.ACS_VLINE, self.h)
+        if not self.full:
+            self.win.vline(0, width, curses.ACS_VLINE, self.h)
         self.win.addstr(0, 0, title.center(width)[:width], get_color(cyan, -1) | bold)
 
         date_width = max((string_len_dwc(get_date(chat)) for chat in chats), default=0)
@@ -993,8 +997,9 @@ class MsgView:
         self.h = rows - 1
         self.w = width
         self.x = cols - self.w
-        self.win.resize(self.h, self.w)
-        self.win.mvwin(0, self.x)
+        if width:
+            self.win.resize(self.h, self.w)
+            self.win.mvwin(0, self.x)
 
     def _get_flags(self, msg_proxy: MsgProxy) -> str:
         flags = []

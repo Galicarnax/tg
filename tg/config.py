@@ -112,6 +112,7 @@ FILE_PICKER_CMD: str | None = next(
 DOWNLOAD_DIR = os.path.expanduser("~/Downloads/")
 
 CHAT_LIST_IN_MSGS = True
+MSGS_IN_CHAT_LIST = True
 
 CHAT_LIST_WIDTH = 25
 MSG_SCROLL: str = "smooth"

@@ -74,6 +74,7 @@ class Model:
         self.local_end: dict[int, int] = {}
         self.retry_at: dict[int, float] = {}
         self.shown_chat: int | None = None
+        self.hidden_chat: int | None = None
         self.opened: int | None = None
         self.open_lock = Lock()
         self.stale: dict[int, set[int]] = defaultdict(set)
@@ -296,6 +297,14 @@ class Model:
         timer.daemon = True
         timer.start()
 
+    def hide_chat(self) -> None:
+        with self.open_lock:
+            if self.shown_chat is not None:
+                self.hidden_chat, self.shown_chat = self.shown_chat, None
+            if self.opened is not None:
+                self.tg.close_chat(self.opened)
+                self.opened = None
+
     def open_chat(self, chat_id: int) -> None:
         try:
             with self.open_lock:
@@ -392,6 +401,8 @@ class Model:
         left, self.shown_chat = self.shown_chat, chat_id
         if left != chat_id:
             self.show_chat(chat_id)
+        if left is None:
+            left, self.hidden_chat = self.hidden_chat, None
         if left is not None and left != chat_id:
             if left in self.unread_windows:
                 self.held.pop(left, None)
