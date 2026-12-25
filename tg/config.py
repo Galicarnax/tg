@@ -123,6 +123,7 @@ OPEN_AT_UNREAD = False
 CHAT_ROWS = 2
 CHAT_PREVIEW = True
 CURSOR_MARK = ""
+TITLE_COLOR: int | None = 6
 
 SELECTED_STYLE = "reverse"
 

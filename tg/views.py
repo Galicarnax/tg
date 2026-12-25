@@ -59,6 +59,11 @@ def edited_mark() -> str:
     return mark if string_len_dwc(mark) == 1 else EDITED_GLYPH
 
 
+def title_attr() -> int:
+    color = cyan if config.TITLE_COLOR is None else config.TITLE_COLOR
+    return get_color(color, -1) | bold
+
+
 def selected_color(fg: int, is_selected: bool) -> int:
     if not is_selected:
         return get_color(fg, -1)
@@ -772,7 +777,7 @@ class ChatView:
 
         if not self.full:
             self.win.vline(0, width, curses.ACS_VLINE, self.h)
-        self.win.addstr(0, 0, title.center(width)[:width], get_color(cyan, -1) | bold)
+        self.win.addstr(0, 0, title.center(width)[:width], title_attr())
 
         date_width = max((string_len_dwc(get_date(chat)) for chat in chats), default=0)
         for i, chat in enumerate(chats):
@@ -1438,8 +1443,11 @@ class MsgView:
                         else:
                             self.win.addstr(line_num + i, column, text, attr)
                     column += string_len_dwc(text)
+            if selected and (mark_row := cursor_row(rows)) is not None:
+                attr = selected_color(yellow, True)
+                self.win.addstr(line_num + mark_row, 0, config.CURSOR_MARK, attr)
 
-        self.win.addstr(0, 0, self._msg_title(chat), get_color(cyan, -1) | bold)
+        self.win.addstr(0, 0, self._msg_title(chat), title_attr())
         if self.top > 1:
             mark = config.CHAT_FLAGS.get("pinned", icons.CHAT_FLAGS["pinned"])
             label = truncate_to_len(f"{mark} {pinned}", max(self.w - 2, 0))
@@ -1771,6 +1779,15 @@ def read_point(chat: dict[str, Any]) -> int:
     if chat.get("unread_count"):
         return mark
     return max(mark, (chat.get("last_message") or {}).get("id", 0))
+
+
+def cursor_row(rows: list[Line]) -> int | None:
+    """The first msg row with room for the cursor mark in front of it"""
+    need = string_len_dwc(config.CURSOR_MARK or "")
+    for i, row in enumerate(rows if need else []):
+        if row and row[0][1] & INDENT:
+            return i if string_len_dwc(row[0][0]) >= need else None
+    return None
 
 
 def gutter(row: Line, glyph: str, style: int = KIND) -> Line:

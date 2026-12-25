@@ -306,8 +306,12 @@ CHAT_ROWS = 2
 # is reversed while someone is typing
 CHAT_PREVIEW = True
 
-# mark in front of the selected chat when CHAT_PREVIEW is off, e.g. "▶"
+# mark in front of the selected msg, and of the selected chat when CHAT_PREVIEW
+# is off, e.g. "▶"
 CURSOR_MARK = ""
+
+# color (0-255) of the titles above the chat list and the msgs
+TITLE_COLOR = 6
 
 # highlight of the selected chat/message: reverse, bold, underline, dim, standout,
 # bg:N for a background color (0-255, e.g. "bg:236" for dark grey), or combined like "bg:236+bold"
