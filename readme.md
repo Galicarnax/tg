@@ -339,6 +339,15 @@ UNREAD_COLOR = None
 # reads it and all msgs above it, and sending a msg reads the whole chat
 OPEN_AT_UNREAD = False
 
+# moving through msgs marks them read; with False a chat stays unread until you
+# send a msg to it, press r on it in the chat list or run "read chat" from ;
+# (bind it with MSG_KEYS, e.g. {"a": "read_chat"})
+READ_ON_MOVE = True
+
+# go offline right after a msg of yours is sent or you mark a chat read, so
+# others see "last seen just now" instead of "online"
+STAY_OFFLINE = False
+
 # lines per chat in the chat list: 2 puts the preview under the title, 1 is compact
 CHAT_ROWS = 2
 

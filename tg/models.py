@@ -526,7 +526,8 @@ class Model:
         if chat_id := self.chats.id_by_index(self.current_chat):
             if chat_id in self.detached:
                 self.reattach(chat_id)
-                self.view_all_msgs()
+                if config.READ_ON_MOVE:
+                    self.view_all_msgs()
                 return True
             res = self.msgs.jump_bottom(chat_id)
         self.view_current_msg()
@@ -565,6 +566,8 @@ class Model:
         return False
 
     def view_current_msg(self) -> None:
+        if not config.READ_ON_MOVE:
+            return
         msg = MsgProxy(self.current_msg)
         msg_id = msg["id"]
         if chat_id := self.chats.id_by_index(self.current_chat):

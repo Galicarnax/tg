@@ -261,6 +261,7 @@ def update_message_send_succeeded(
     msg_id = update["old_message_id"]
     controller.model.add_new_msg(chat_id, update["message"])
     controller.model.msgs.remove_messages(chat_id, [msg_id])
+    controller.go_offline()
 
     current_chat_id = controller.model.current_chat_id
     if current_chat_id == chat_id:

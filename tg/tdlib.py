@@ -637,6 +637,14 @@ class Tdlib(Telegram):
         }
         return self._send_data(data)
 
+    def set_online(self, online: bool) -> AsyncResult:
+        data = {
+            "@type": "setOption",
+            "name": "online",
+            "value": {"@type": "optionValueBoolean", "value": online},
+        }
+        return self._send_data(data)
+
     def send_chat_action(
         self, chat_id: int, action: ChatAction, progress: int | None = None
     ) -> AsyncResult:

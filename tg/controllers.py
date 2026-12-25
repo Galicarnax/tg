@@ -85,6 +85,8 @@ FunT = TypeVar("FunT", bound=FunctionType)
 
 PLAYABLE = ("voice", "audio")
 STATUS_SECONDS = 3
+OFFLINE_DELAY = 0.5
+ONLINE_SECONDS = 0.1
 HISTORY_SIZE = 50
 INFO_MEMBERS = 50
 EMOJI_KEYS = "esc:print-query,ctrl-c:print-query,enter:accept-or-print-query"
@@ -1794,9 +1796,31 @@ class Controller:
         self.tg.toggle_chat_is_marked_as_unread(chat_id, toggle)
         self.render()
 
+    @command(unbound_msg_commands)
+    def read_chat(self) -> None:
+        """Mark the msgs of this chat as read"""
+        self.model.view_all_msgs()
+        chat = self.model.chats.chats[self.model.current_chat]
+        if chat.get("unread_reaction_count"):
+            self.tg.read_all_chat_reactions(chat["id"])
+        self.go_offline()
+
+    def go_offline(self) -> None:
+        if not config.STAY_OFFLINE:
+            return
+        timer = Timer(OFFLINE_DELAY, self._go_offline)
+        timer.daemon = True
+        timer.start()
+
+    def _go_offline(self) -> None:
+        self.tg.set_online(True)
+        time.sleep(ONLINE_SECONDS)
+        self.tg.set_online(False)
+
     @bind(chat_handler, ["r"])
     def read_msgs(self) -> None:
         self.model.view_all_msgs()
+        self.go_offline()
         chat = self.model.chats.chats[self.model.current_chat]
         if chat.get("unread_reaction_count"):
             self.tg.read_all_chat_reactions(chat["id"])

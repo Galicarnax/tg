@@ -124,6 +124,8 @@ MSG_SCROLL: str = "smooth"
 UNREAD_LABEL: str = "Unread"
 UNREAD_COLOR: int | None = None
 OPEN_AT_UNREAD = False
+READ_ON_MOVE = True
+STAY_OFFLINE = False
 
 CHAT_ROWS = 2
 CHAT_PREVIEW = True

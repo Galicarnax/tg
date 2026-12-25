@@ -15,6 +15,9 @@ def msg(msg_id: int, **fields: Any) -> dict[str, Any]:
 
 class FirstUnreadTest(unittest.TestCase):
     def setUp(self) -> None:
+        read_on_move = patch.object(controllers.config, "READ_ON_MOVE", True)
+        read_on_move.start()
+        self.addCleanup(read_on_move.stop)
         self.chat = {
             "id": 7,
             "last_message": {"id": 1000},
