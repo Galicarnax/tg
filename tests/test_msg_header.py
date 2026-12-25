@@ -8,6 +8,7 @@ from tests.helpers import msg, row_text, text_msg
 from tg import config
 from tg.msg import MsgProxy
 from tg.views import (
+    BOLD,
     DIM,
     FLAGS,
     INDENT,
@@ -209,6 +210,25 @@ class HeaderRowsTest(HeaderCase):
         post = text("news")
         post["sender_id"] = {"chat_id": CHAT}
         self.assertEqual(self.rows(post), ["  12:00 news"])
+
+    def test_other_side_of_a_private_chat_has_an_arrow_for_a_name(self) -> None:
+        theirs = {**text("hi"), "chat_id": 2}
+        mine = {**text("hello", sender=1), "chat_id": 2}
+        self.assertEqual(self.rows(theirs), ["  12:00 ← hi"])
+        self.assertEqual(self.rows(mine), ["  12:00 Me U hello"])
+        header = self.view()._header(MsgProxy(theirs), "Alice", 40)
+        self.assertEqual(header[2], ("←", NAME | BOLD))
+
+    def test_arrow_of_the_other_side_is_configurable(self) -> None:
+        theirs = {**text("hi"), "chat_id": 2}
+        with patch.object(config, "MSG_FLAGS", {**FLAG_GLYPHS, "incoming": "<"}):
+            self.assertEqual(self.rows(theirs), ["  12:00 < hi"])
+        with patch.object(config, "MSG_FLAGS", {**FLAG_GLYPHS, "incoming": ""}):
+            self.assertEqual(self.rows(theirs), ["  12:00 hi"])
+
+    def test_saved_messages_have_no_name(self) -> None:
+        saved = {**text("note", sender=1), "chat_id": 1}
+        self.assertEqual(self.rows(saved), ["  12:00 U note"])
 
     def test_reply_quote_starts_below_the_header(self) -> None:
         view = self.view(reply=text("the question", sender=3))

@@ -117,6 +117,7 @@ HEADER_INDENT = 2
 BODY_INDENT = 3
 FILLER = INDENT | HLINE
 NEW_GLYPH = "●"
+INCOMING_GLYPH = "←"
 MSG_DATE_FORMATS = {"today": "%H:%M", "year": "%d%b %H:%M", "older": "%d%b%y %H:%M"}
 SCROLL_OFF = 3
 QUOTE_COLOR_SHIFT = 16
@@ -1233,6 +1234,12 @@ class MsgView:
         """Time, name, kind, who it is forwarded from and flags of a msg"""
         when = msg_date(msg_proxy.date, date.today())
         name = user if msg_proxy.sender_id != msg_proxy.chat_id else ""
+        sender = msg_proxy.msg.get("sender_id") or {}
+        if sender.get("user_id") == msg_proxy.chat_id and not self.model.is_me(
+            msg_proxy.chat_id
+        ):
+            # the other side of a private chat, the title has the name
+            name = config.MSG_FLAGS.get("incoming", INCOMING_GLYPH)
         kind: Line = []
         if is_media(msg_proxy):
             kind = strip_line(media_line(msg_proxy, self._play_state(msg_proxy)))

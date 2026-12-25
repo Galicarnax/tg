@@ -387,7 +387,9 @@ MSG_MAX_LINES = 10
 # start every msg with a header: time, name, kind of the msg with its size,
 # who it is forwarded from, and flags. The text follows on the same row when
 # it fits and goes on one column deeper. No rows for days and for unread msgs:
-# the time has the date, and unread msgs get the "new" flag of MSG_FLAGS
+# the time has the date, and unread msgs get the "new" flag of MSG_FLAGS.
+# In a private chat msgs of the other side have an arrow for a name, it is
+# "incoming" of MSG_FLAGS
 MSG_HEADER = False
 
 # strftime formats for the time in a msg header, these are the defaults
