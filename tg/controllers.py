@@ -397,8 +397,27 @@ class Controller:
         return "QUIT"
 
     @bind(msg_handler, ["h", "<Left>"])
-    def back(self) -> str:
+    def back(self) -> str | None:
+        msgs = self.view.msgs
+        if not config.AUTO_EXPAND_SELECTED_MSG and msgs.expanded is not None:
+            # the selected msg is shown in full on request: collapse it first
+            msgs.expanded = None
+            self.render_msgs()
+            return None
         return "BACK"
+
+    @bind(msg_handler, ["L"])
+    def expand_all_msgs(self) -> None:
+        """Show all msgs in full"""
+        self.view.msgs.expand_all = True
+        self.render_msgs()
+
+    @bind(msg_handler, ["H"])
+    def collapse_all_msgs(self) -> None:
+        """Collapse long msgs again"""
+        self.view.msgs.expand_all = False
+        self.view.msgs.expanded = None
+        self.render_msgs()
 
     @bind(msg_handler, ["m"])
     def jump_to_reply_msg(self) -> None:
@@ -1113,7 +1132,7 @@ class Controller:
         msg = MsgProxy(self.model.current_msg)
         msgs, key = self.view.msgs, (msg.chat_id, msg.msg_id)
         if (
-            not config.EXPAND_SELECTED_MSG
+            not config.AUTO_EXPAND_SELECTED_MSG
             and key in msgs.cut_msgs
             and msgs.expanded != key
         ):

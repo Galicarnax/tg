@@ -1044,6 +1044,7 @@ class MsgView:
     msg_notes: Mapping[int, list[str]] = MappingProxyType({})
     # (chat id, msg id): the msg shown in full on request, msgs with lines left out
     expanded: tuple[int, int] | None = None
+    expand_all = False
     cut_msgs: frozenset[tuple[int, int]] = frozenset()
 
     def __init__(
@@ -1076,9 +1077,10 @@ class MsgView:
             self.win.mvwin(0, self.x)
 
     def _line_limit(self, msg_proxy: MsgProxy, is_selected: bool) -> int | None:
-        """MSG_MAX_LINES, None for the selected msg when it is shown in full"""
+        """MSG_MAX_LINES, None for a msg that is shown in full"""
         key = (msg_proxy.chat_id, msg_proxy.msg_id)
-        if is_selected and (config.EXPAND_SELECTED_MSG or self.expanded == key):
+        auto = config.AUTO_EXPAND_SELECTED_MSG
+        if self.expand_all or (is_selected and (auto or self.expanded == key)):
             return None
         return config.MSG_MAX_LINES
 

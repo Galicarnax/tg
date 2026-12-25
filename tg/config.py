@@ -137,7 +137,7 @@ TITLE_COLOR: int | None = 6
 SELECTED_STYLE = "reverse"
 
 MSG_MAX_LINES: int | None = 10
-EXPAND_SELECTED_MSG = True
+AUTO_EXPAND_SELECTED_MSG = True
 MSG_HEADER = False
 MSG_DATE_FORMATS: dict[str, str] = {}
 MSG_KIND_LABELS: dict[str, str] = {}

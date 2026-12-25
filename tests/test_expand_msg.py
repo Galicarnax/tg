@@ -42,7 +42,7 @@ class ExpandCase(unittest.TestCase):
         for name, value in (
             ("MSG_HEADER", self.header),
             ("MSG_MAX_LINES", 4),
-            ("EXPAND_SELECTED_MSG", True),
+            ("AUTO_EXPAND_SELECTED_MSG", True),
         ):
             patcher = patch.object(config, name, value)
             patcher.start()
@@ -73,18 +73,25 @@ class ViewTest(ExpandCase):
         self.assertEqual(self.view.cut_msgs, {KEY})
 
     def test_selected_msg_stays_collapsed_when_turned_off(self) -> None:
-        with patch.object(config, "EXPAND_SELECTED_MSG", False):
+        with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
             self.assertEqual(self.shown(selected=True), (3, True))
         self.assertEqual(self.view.cut_msgs, {KEY})
 
     def test_selected_msg_is_shown_in_full_on_request(self) -> None:
         self.view.expanded = KEY
-        with patch.object(config, "EXPAND_SELECTED_MSG", False):
+        with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
             self.assertEqual(self.shown(selected=True), (8, False))
             # only while it is selected, and only that msg
             self.assertEqual(self.shown(selected=False), (3, True))
             other = self.rows(True, long_msg(msg_id=6))
         self.assertTrue(any("… +" in row for row in other))
+
+    def test_all_msgs_are_shown_in_full_on_request(self) -> None:
+        self.view.expand_all = True
+        with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
+            self.assertEqual(self.shown(selected=False), (8, False))
+            self.assertEqual(self.shown(selected=True), (8, False))
+        self.assertEqual(self.view.cut_msgs, frozenset())
 
     def test_msg_longer_than_the_pane_is_cut_even_in_full(self) -> None:
         self.view = make_view(height=8)
@@ -93,7 +100,7 @@ class ViewTest(ExpandCase):
         self.assertEqual(self.view.cut_msgs, {KEY})
 
     def test_short_msg_is_not_cut(self) -> None:
-        with patch.object(config, "EXPAND_SELECTED_MSG", False):
+        with patch.object(config, "AUTO_EXPAND_SELECTED_MSG", False):
             rows = self.rows(True, long_msg(body="hi"))
         self.assertFalse(any("… +" in row for row in rows))
         self.assertEqual(self.view.cut_msgs, frozenset())
@@ -137,7 +144,9 @@ class DrawTest(unittest.TestCase):
 
 class KeysTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.msgs = SimpleNamespace(cut_msgs=frozenset({KEY}), expanded=None)
+        self.msgs = SimpleNamespace(
+            cut_msgs=frozenset({KEY}), expanded=None, expand_all=False
+        )
         self.model = MagicMock()
         self.model.current_msg = long_msg()
         self.view = MagicMock()
@@ -153,13 +162,42 @@ class KeysTest(unittest.TestCase):
         for p in patches:
             self.addCleanup(p.stop)
 
-    def press(self, key: str, expand: bool, open_text: bool = False) -> None:
+    def press(self, key: str, expand: bool, open_text: bool = False) -> str | None:
         with (
-            patch.object(config, "EXPAND_SELECTED_MSG", expand),
+            patch.object(config, "AUTO_EXPAND_SELECTED_MSG", expand),
             patch.object(config, "OPEN_TEXT_MSGS", open_text),
             patch.object(config, "VIEW_TEXT_CMD", "less"),
         ):
-            msg_handler[key](self.ctrl, 1)
+            return msg_handler[key](self.ctrl, 1)
+
+    def test_h_collapses_a_msg_shown_in_full_on_request(self) -> None:
+        self.msgs.expanded = KEY
+        self.assertIsNone(self.press("h", expand=False))
+        self.assertIsNone(self.msgs.expanded)
+        self.render.assert_called_once()
+        self.assertEqual(self.press("h", expand=False), "BACK")
+
+    def test_left_does_the_same_as_h(self) -> None:
+        self.msgs.expanded = KEY
+        self.assertIsNone(self.press("<Left>", expand=False))
+        self.assertEqual(self.press("<Left>", expand=False), "BACK")
+
+    def test_h_goes_back_when_no_msg_is_shown_in_full_on_request(self) -> None:
+        self.assertEqual(self.press("h", expand=False), "BACK")
+        self.msgs.expand_all = True
+        self.assertEqual(self.press("h", expand=False), "BACK")
+        self.assertEqual(self.press("h", expand=True), "BACK")
+        self.render.assert_not_called()
+
+    def test_capital_l_shows_all_msgs_in_full_and_capital_h_collapses(self) -> None:
+        for auto in (False, True):
+            self.press("L", expand=auto)
+            self.assertTrue(self.msgs.expand_all)
+            self.msgs.expanded = KEY
+            self.press("H", expand=auto)
+            self.assertFalse(self.msgs.expand_all)
+            self.assertIsNone(self.msgs.expanded)
+        self.assertEqual(self.render.call_count, 4)
 
     def paged(self) -> list[Any]:
         return self.suspended.__enter__.return_value.run_with_input.call_args_list

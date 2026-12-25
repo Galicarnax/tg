@@ -387,8 +387,9 @@ BUTTON_FZF_OPTS = (
 MSG_MAX_LINES = 10
 
 # False keeps the selected msg collapsed as well: `l` shows it in full until
-# another msg is selected, the next `l` opens it as usual
-EXPAND_SELECTED_MSG = True
+# `h` collapses it or another msg is selected, the next `l` opens it as usual.
+# `L` shows all msgs in full and `H` collapses them again, with either value
+AUTO_EXPAND_SELECTED_MSG = True
 
 # start every msg with a header: time, name, kind of the msg with its size,
 # who it is forwarded from, and flags. The text follows on the same row when
@@ -496,6 +497,7 @@ Press `?` or `;` in the chats or msgs pane to list every command with its key in
 - `G`: move to the last msg (at the bottom)
 - `z`: show/hide the chat list
 - `D`: download file
+- `L`, `H`: show all msgs in full, collapse long msgs again
 - `l`, `<Enter>`: if video, pics or audio then open app specified in mailcap file, for example:
   ```ini
   # Images

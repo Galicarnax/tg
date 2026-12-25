@@ -6,4 +6,4 @@ from tg import config
 
 config.MSG_HEADER = False
 config.MSG_KIND_LABELS = {}
-config.EXPAND_SELECTED_MSG = True
+config.AUTO_EXPAND_SELECTED_MSG = True
