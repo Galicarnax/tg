@@ -61,6 +61,17 @@ def edited_mark() -> str:
     return mark if string_len_dwc(mark) == 1 else EDITED_GLYPH
 
 
+def cursor_mark(mark: str | None) -> str:
+    """Mark of the selected row of a pane: its own one or CURSOR_MARK"""
+    return (config.CURSOR_MARK if mark is None else mark) or ""
+
+
+def header_indent() -> int:
+    """Columns in front of a msg header: the cursor mark and a space"""
+    mark = cursor_mark(config.MSG_CURSOR_MARK)
+    return string_len_dwc(mark) + 1 if mark else 0
+
+
 def title_attr() -> int:
     color = cyan if config.TITLE_COLOR is None else config.TITLE_COLOR
     return get_color(color, -1) | bold
@@ -117,8 +128,6 @@ ENTITY_STYLES = {
 }
 
 MSG_INDENT = 3
-HEADER_INDENT = 2
-BODY_INDENT = 3
 FILLER = INDENT | HLINE
 NEW_GLYPH = "●"
 MSG_ARROWS = {"incoming": "←", "outgoing": "→"}
@@ -938,7 +947,7 @@ class ChatView:
     ) -> None:
         title = reshape_rtl(self.model.chat_title(chat))
         x = 0
-        if mark := config.CURSOR_MARK:
+        if mark := cursor_mark(config.CHAT_CURSOR_MARK):
             cursor = mark if is_selected else " " * string_len_dwc(mark)
             x = self._put(
                 y, x, f"{cursor} ", selected_color(yellow, is_selected), width
@@ -1351,9 +1360,10 @@ class MsgView:
         self, msg_proxy: MsgProxy, is_selected: bool
     ) -> tuple[list[Line], Line | None, str]:
         """Rows of a msg that starts with a header, the header alone, the sender"""
-        head_w = max(self.w - 1 - HEADER_INDENT, 1)
-        body_w = max(self.w - 1 - BODY_INDENT, 1)
-        lead: Line = [(" " * HEADER_INDENT, INDENT)]
+        indent = header_indent()
+        head_w = max(self.w - 1 - indent, 1)
+        body_w = max(self.w - 2 - indent, 1)
+        lead: Line = [(" " * indent, INDENT)]
         text = service_text(msg_proxy, self.model.users)
         if text is None and msg_proxy.content_type == "call":
             text = "".join(part for part, _ in strip_line(media_line(msg_proxy)))
@@ -1403,7 +1413,8 @@ class MsgView:
         top = head
         if flow and text_rows:
             top = lead + clip_line(header + [(" ", 0), *text_rows.pop(0)], head_w)
-        body = [[(" " * BODY_INDENT, INDENT), *row] for row in text_rows + extra]
+        deeper = " " * (indent + 1)
+        body = [[(deeper, INDENT), *row] for row in text_rows + extra]
         return [top, *body], head, user
 
     def _header_block(
@@ -1706,7 +1717,8 @@ class MsgView:
                     column += string_len_dwc(text)
             if selected and (mark_row := cursor_row(rows)) is not None:
                 attr = selected_color(yellow, True)
-                self.win.addstr(line_num + mark_row, 0, config.CURSOR_MARK, attr)
+                mark = cursor_mark(config.MSG_CURSOR_MARK)
+                self.win.addstr(line_num + mark_row, 0, mark, attr)
 
         self.title_parts = ()
         self.win.addstr(0, 0, self._msg_title(chat), title_attr())
@@ -2170,7 +2182,7 @@ def shorten_details(line: Line, file_name: str | None, excess: int) -> Line:
 
 def cursor_row(rows: list[Line]) -> int | None:
     """The first msg row with room for the cursor mark in front of it"""
-    need = string_len_dwc(config.CURSOR_MARK or "")
+    need = string_len_dwc(cursor_mark(config.MSG_CURSOR_MARK))
     for i, row in enumerate(rows if need else []):
         if row and row[0][1] & INDENT:
             return i if string_len_dwc(row[0][0]) >= need else None

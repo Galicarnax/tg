@@ -387,6 +387,12 @@ CHAT_PREVIEW = True
 # is off, e.g. "▶"
 CURSOR_MARK = ""
 
+# marks for the chat list and for the msgs when they are to differ: None is
+# CURSOR_MARK, "" is no mark. A pane without a mark has no column for it, so
+# with MSG_HEADER the headers start at the edge of the pane
+CHAT_CURSOR_MARK = None
+MSG_CURSOR_MARK = None
+
 # color (0-255) of the titles above the chat list and the msgs
 TITLE_COLOR = 6
 
