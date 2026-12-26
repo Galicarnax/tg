@@ -23,6 +23,7 @@ from tg.colors import (
     green,
     magenta,
     parse_bg,
+    parse_fg,
     parse_style,
     red,
     reverse,
@@ -51,6 +52,7 @@ log = logging.getLogger(__name__)
 
 SELECTED = parse_style(config.SELECTED_STYLE)
 SELECTED_BG = parse_bg(config.SELECTED_STYLE)
+SELECTED_FG = parse_fg(config.SELECTED_STYLE)
 
 
 def edited_mark() -> str:
@@ -89,6 +91,8 @@ MINE = 4096
 QUOTE = 8192
 KIND = 16384
 HLINE = 32768
+# text of a msg, above the bits of the color of a quote
+BODY = 1 << 24
 
 STYLE_ATTRS = (
     (BOLD, curses.A_BOLD),
@@ -1177,6 +1181,7 @@ class MsgView:
     ) -> list[Line]:
         lines = [] if header else self._forward_line(msg_proxy, width)
         lines += self._reply_block(msg_proxy, width)
+        body = len(lines)
         if msg_proxy.is_message and msg_proxy.is_text:
             lines += format_text(msg_proxy.text_content, msg_proxy.text_entities)
         elif msg_proxy.content_type == "emoji":
@@ -1189,6 +1194,8 @@ class MsgView:
             lines += [[(line, 0)] for line in self._parse_msg(msg_proxy).split("\n")]
         if caption := msg_proxy.caption:
             lines += format_text(caption, msg_proxy.caption_entities)
+        if SELECTED_FG is not None:
+            lines[body:] = body_lines(lines[body:])
         lines += self._link_preview(msg_proxy, width)
         return lines
 
@@ -1775,6 +1782,8 @@ class MsgView:
             color = green
         else:
             color = white
+        if style & BODY and is_selected and SELECTED_FG is not None and color == white:
+            color = SELECTED_FG
         bg = config.REACTION_MINE_BG if style & MINE else config.REACTION_BG
         if style & REACTION and bg is not None:
             attr = get_color(color, bg)
@@ -2078,6 +2087,17 @@ def forwarded_from(msg: MsgProxy, users: UserModel) -> str:
     else:
         name = ""
     return " ".join(CONTROL_RE.sub(" ", name).split())
+
+
+def body_lines(lines: list[Line]) -> list[Line]:
+    """Lines of the text of a msg with the mark for the color of the selected
+    msg; the line of a file is not text"""
+    return [
+        line
+        if line and line[0][1] & KIND
+        else [(text, style if style & QUOTE else style | BODY) for text, style in line]
+        for line in lines
+    ]
 
 
 def last_seen(status: str) -> str:

@@ -42,7 +42,7 @@ def _style_names(style: str) -> list[str]:
 def parse_style(style: str) -> int:
     attr = 0
     for name in _style_names(style):
-        if name.startswith("bg:"):
+        if name.startswith(("bg:", "fg:")):
             continue
         if name not in STYLES:
             return reverse
@@ -53,6 +53,14 @@ def parse_style(style: str) -> int:
 def parse_bg(style: str) -> int | None:
     for name in _style_names(style):
         if name.startswith("bg:") and name[3:].isdigit():
+            return int(name[3:])
+    return None
+
+
+def parse_fg(style: str) -> int | None:
+    """Color of the text of the selected msg, from fg:N"""
+    for name in _style_names(style):
+        if name.startswith("fg:") and name[3:].isdigit():
             return int(name[3:])
     return None
 

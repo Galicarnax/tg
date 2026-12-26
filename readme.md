@@ -400,7 +400,9 @@ MSG_TITLE_STATUS_COLOR = None
 MSG_TITLE_LAST_SEEN = "last seen {ago}"
 
 # highlight of the selected chat/message: reverse, bold, underline, dim, standout,
-# bg:N for a background color (0-255, e.g. "bg:236" for dark grey), or combined like "bg:236+bold"
+# bg:N for a background color (0-255, e.g. "bg:236" for dark grey), or combined like "bg:236+bold".
+# fg:N is the color of the text and the caption of the selected message, not
+# of its header, quotes, code and the like, e.g. "bg:236+fg:255"
 SELECTED_STYLE = "reverse"
 
 # background color (0-255) of reactions under messages, None for no background
