@@ -160,6 +160,7 @@ DAY_LINE = False
 CHAT_DATE_FORMATS: dict[str, str] = {}
 CHAT_DATE_RECENT_DAYS = 0
 SAVED_MESSAGES = "Saved Messages"
+SAVED_MESSAGES_STATUS = False
 CHAT_TITLES: dict[int | str, str] = {}
 CHATS_TITLE = "Chats"
 NOTIFY_TYPING = True

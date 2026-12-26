@@ -1723,7 +1723,7 @@ class MsgView:
 
     def _msg_title(self, chat: dict[str, Any]) -> str:
         title = reshape_rtl(self.model.chat_title(chat))
-        if self.model.is_me(chat["id"]):
+        if self.model.is_me(chat["id"]) and not config.SAVED_MESSAGES_STATUS:
             return title.center(self.w)[: self.w]
         chat_type = get_chat_type(chat)
         status = ""

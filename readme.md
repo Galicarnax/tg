@@ -287,6 +287,10 @@ CHAT_DATE_RECENT_DAYS = 0
 # title of the chat with yourself
 SAVED_MESSAGES = "Saved Messages"
 
+# True shows your own status above the msgs of that chat, as for other users:
+# "online" or, with STAY_OFFLINE, when you were last seen
+SAVED_MESSAGES_STATUS = False
+
 # other titles for chats, by chat title or chat id; they show in the chat list,
 # above the msgs and when finding a chat
 CHAT_TITLES = {}  # e.g. {"Some Very Long Group Name": "work", -1001234567890: "news"}

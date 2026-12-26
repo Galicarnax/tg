@@ -14,6 +14,7 @@ config.DAY_LINE = False
 config.MSG_TITLE = "{title}: {status}"
 config.MSG_TITLE_STATUS_COLOR = None
 config.MSG_TITLE_LAST_SEEN = "last seen {ago}"
+config.SAVED_MESSAGES_STATUS = False
 config.MSG_KIND_LABELS = {}
 config.AUTO_EXPAND_SELECTED_MSG = True
 config.PLAY_NEXT = ("voice", "audio")

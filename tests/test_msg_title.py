@@ -43,6 +43,7 @@ class TitleCase(unittest.TestCase):
             ("MSG_TITLE_LAST_SEEN", "last seen {ago}"),
             ("CHAT_TITLES", {}),
             ("SAVED_MESSAGES", "Saved Messages"),
+            ("SAVED_MESSAGES_STATUS", False),
         ):
             patcher = patch.object(config, name, value)
             patcher.start()
@@ -100,6 +101,39 @@ class TitleTest(TitleCase):
     def test_title_that_does_not_fit_is_cut(self) -> None:
         with patch.object(config, "MSG_TITLE", BRACKETS):
             self.assertEqual(self.title(width=9), "Alice (on")
+
+
+class SavedMessagesTest(TitleCase):
+    def test_no_status_by_default(self) -> None:
+        self.assertEqual(self.title(ME, status="last seen recently"), "Saved Messages")
+
+    def test_my_status(self) -> None:
+        with patch.object(config, "SAVED_MESSAGES_STATUS", True):
+            self.assertEqual(
+                self.title(ME, status="last seen recently"),
+                "Saved Messages: last seen recently",
+            )
+            self.assertEqual(self.title(ME), "Saved Messages: online")
+
+    def test_my_status_by_the_formats(self) -> None:
+        view = make_view(status="last seen 2 minutes ago", width=44)
+        with (
+            patch.object(config, "SAVED_MESSAGES_STATUS", True),
+            patch.object(config, "MSG_TITLE", BRACKETS),
+            patch.object(config, "MSG_TITLE_LAST_SEEN", "{ago}"),
+        ):
+            title = view._msg_title(ME)
+        self.assertEqual(title.strip(), "Saved Messages (2 minutes ago)")
+        ((x, part),) = view.title_parts
+        self.assertEqual(part, " (2 minutes ago)")
+        self.assertEqual(title[x : x + len(part)], part)
+
+    def test_only_the_title_while_my_status_is_not_known(self) -> None:
+        with (
+            patch.object(config, "SAVED_MESSAGES_STATUS", True),
+            patch.object(config, "MSG_TITLE", BRACKETS),
+        ):
+            self.assertEqual(self.title(ME, status=""), "Saved Messages")
 
 
 class LastSeenTest(TitleCase):
