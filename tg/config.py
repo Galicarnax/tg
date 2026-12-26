@@ -142,6 +142,7 @@ SELECTED_STYLE = "reverse"
 MSG_MAX_LINES: int | None = 10
 AUTO_EXPAND_SELECTED_MSG = True
 MSG_HEADER = False
+MSG_HEADER_DAYS = False
 MSG_DATE_FORMATS: dict[str, str] = {}
 MSG_KIND_LABELS: dict[str, str] = {}
 MSG_ARROWS: dict[str, str] = {}
@@ -152,6 +153,7 @@ REACTION_MINE_BG: int | None = 24
 
 DATE_FORMAT = "%d.%m.%Y"
 TODAY_LABEL = "Today"
+DAY_LINE = False
 CHAT_DATE_FORMATS: dict[str, str] = {}
 CHAT_DATE_RECENT_DAYS = 0
 SAVED_MESSAGES = "Saved Messages"

@@ -119,6 +119,7 @@ FILLER = INDENT | HLINE
 NEW_GLYPH = "●"
 MSG_ARROWS = {"incoming": "←", "outgoing": "→"}
 MSG_DATE_FORMATS = {"today": "%H:%M", "year": "%d%b %H:%M", "older": "%d%b%y %H:%M"}
+MSG_TIME_FORMATS = dict.fromkeys(MSG_DATE_FORMATS, "%H:%M")
 SCROLL_OFF = 3
 QUOTE_COLOR_SHIFT = 16
 EDITED_GLYPH = "✎"
@@ -1488,6 +1489,9 @@ class MsgView:
         blocks: list[tuple[list[Line], bool, int, int, Line | None]] = []
         newer_day: date | None = None
         first_unread = self._first_unread(msgs)
+        if config.MSG_HEADER:
+            # the header has the flag of an unread msg
+            first_unread = -2
         for pos in sorted(rendered):
             if pos == first_unread + 1:
                 blocks.append(
@@ -1506,8 +1510,8 @@ class MsgView:
             )
         if newer_day is not None:
             blocks.append((self._day_separator(newer_day, today), False, -1, -1, None))
-        if config.MSG_HEADER:
-            # the header has the date and the flag of an unread msg
+        if config.MSG_HEADER and not config.MSG_HEADER_DAYS:
+            # the header has the date
             blocks = [block for block in blocks if block[2] != -1]
         blocks.reverse()
         return blocks
@@ -1626,7 +1630,18 @@ class MsgView:
             ]
         ]
 
+    def _day_line(self, label: str) -> Line:
+        """Row of a day as a line with the day in the middle"""
+        width = max(self.w - 1, 0)
+        label = truncate_to_len(f" {label} " if label else "", width)
+        left = (width - string_len_dwc(label)) // 2
+        right = width - left - string_len_dwc(label)
+        line = TIME | DIM | HLINE
+        return [("─" * left, line), (label, TIME), ("─" * right, line)]
+
     def _day_separator(self, day: date, today: date) -> list[Line]:
+        if config.DAY_LINE:
+            return [self._day_line(day_label(day, today))]
         width = max(self.w - 1, 0)
         label = truncate_to_len(day_label(day, today), width)
         padding = (width - string_len_dwc(label)) // 2
@@ -2036,8 +2051,10 @@ def forwarded_from(msg: MsgProxy, users: UserModel) -> str:
 
 
 def msg_date(when: datetime, today: date) -> str:
-    """Time of a msg for its header, with the date unless it is of today"""
-    formats = {**MSG_DATE_FORMATS, **(config.MSG_DATE_FORMATS or {})}
+    """Time of a msg for its header, with the date unless it is of today or
+    the days have their rows"""
+    defaults = MSG_TIME_FORMATS if config.MSG_HEADER_DAYS else MSG_DATE_FORMATS
+    formats = {**defaults, **(config.MSG_DATE_FORMATS or {})}
     if when.date() == today:
         return when.strftime(formats["today"])
     return when.strftime(formats["year" if when.year == today.year else "older"])

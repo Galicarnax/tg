@@ -273,6 +273,9 @@ CACHE_SIZE = "5GB"
 DATE_FORMAT = "%d.%m.%Y"
 TODAY_LABEL = "Today"  # e.g. "Hoy", "Сегодня"
 
+# True draws that date in the middle of a line across the pane
+DAY_LINE = False
+
 # chat list dates by the age of the last msg: "today", "year" (this year) and
 # "older" default to the formats below, "yesterday" is optional
 CHAT_DATE_FORMATS = {"today": "%H:%M", "year": "%d %b", "older": "%d %b %y"}
@@ -417,6 +420,10 @@ AUTO_EXPAND_SELECTED_MSG = True
 # Calls are one dim row, like msgs about joining or pinning
 MSG_HEADER = False
 
+# keep the rows for days with MSG_HEADER. The time in a header is then
+# "%H:%M" for a msg of any day, unless MSG_DATE_FORMATS says otherwise
+MSG_HEADER_DAYS = False
+
 # arrows that stand for names in a msg header: "outgoing" for your msgs in
 # any chat, "incoming" for the other side of a private chat. These are the
 # defaults, an empty one shows the name instead
@@ -427,6 +434,7 @@ MSG_ARROWS = {"incoming": "←", "outgoing": "→"}
 MSG_ARROW_COLORS = {}
 
 # strftime formats for the time in a msg header, these are the defaults
+# without MSG_HEADER_DAYS
 MSG_DATE_FORMATS = {
     "today": "%H:%M",
     "year": "%d%b %H:%M",
