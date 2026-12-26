@@ -120,6 +120,8 @@ NEW_GLYPH = "●"
 MSG_ARROWS = {"incoming": "←", "outgoing": "→"}
 MSG_DATE_FORMATS = {"today": "%H:%M", "year": "%d%b %H:%M", "older": "%d%b%y %H:%M"}
 MSG_TIME_FORMATS = dict.fromkeys(MSG_DATE_FORMATS, "%H:%M")
+MSG_TITLE = "{title}: {status}"
+LAST_SEEN = "last seen "
 SCROLL_OFF = 3
 QUOTE_COLOR_SHIFT = 16
 EDITED_GLYPH = "✎"
@@ -1065,6 +1067,8 @@ class MsgView:
     last_sel = 0
     read_mark: tuple[int, int] = (0, 0)
     msg_notes: Mapping[int, list[str]] = MappingProxyType({})
+    # (column, text): what is around the name of the chat in the title
+    title_parts: tuple[tuple[int, str], ...] = ()
     # (chat id, msg id): the msg shown in full on request, msgs with lines left out
     expanded: tuple[int, int] | None = None
     expand_all = False
@@ -1697,7 +1701,12 @@ class MsgView:
                 attr = selected_color(yellow, True)
                 self.win.addstr(line_num + mark_row, 0, config.CURSOR_MARK, attr)
 
+        self.title_parts = ()
         self.win.addstr(0, 0, self._msg_title(chat), title_attr())
+        if config.MSG_TITLE_STATUS_COLOR is not None:
+            attr = get_color(config.MSG_TITLE_STATUS_COLOR, -1)
+            for x, part in self.title_parts:
+                self.win.addstr(0, x, part, attr)
         if self.top > 1:
             mark = config.CHAT_FLAGS.get("pinned", icons.CHAT_FLAGS["pinned"])
             label = truncate_to_len(f"{mark} {pinned}", max(self.w - 2, 0))
@@ -1715,7 +1724,7 @@ class MsgView:
         if action_label := _get_action_label(self.model.users, chat):
             status = action_label
         elif chat_type == ChatType.chatTypePrivate:
-            status = self.model.users.get_status(chat["id"])
+            status = last_seen(self.model.users.get_status(chat["id"]))
         elif chat_type == ChatType.chatTypeBasicGroup:
             if group := self.model.users.get_group_info(chat["type"]["basic_group_id"]):
                 status = f"{group['member_count']} members"
@@ -1727,7 +1736,28 @@ class MsgView:
             label = "subscribers" if chat_type == ChatType.channel else "members"
             status = f"{supergroup['member_count']} {label}"
 
-        return f"{title}: {status}".center(self.w)[: self.w]
+        return self._title_text(title, status)
+
+    def _title_text(self, title: str, status: str) -> str:
+        """Title of the msgs pane by MSG_TITLE, centered. Notes where the parts
+        around the name of the chat are, for the color of the status"""
+        fmt = config.MSG_TITLE or MSG_TITLE
+        if not status and fmt != MSG_TITLE:
+            # no empty brackets or the like for a chat without a status
+            fmt = "{title}"
+        head, _, tail = fmt.replace("{status}", status).partition("{title}")
+        text = head + title + tail
+        centered = text.center(self.w)[: self.w]
+        pad = self.w - len(text)
+        start = pad // 2 + (pad & self.w & 1) if pad > 0 else 0
+        parts = []
+        for begin, part in ((start, head), (start + len(head) + len(title), tail)):
+            x = string_len_dwc(centered[:begin])
+            part = truncate_to_len(centered[begin : begin + len(part)], self.w - x)
+            if part.strip():
+                parts.append((x, part))
+        self.title_parts = tuple(parts)
+        return centered
 
     @staticmethod
     def _style_attr(style: int, name: int, is_selected: bool) -> int:
@@ -2048,6 +2078,14 @@ def forwarded_from(msg: MsgProxy, users: UserModel) -> str:
     else:
         name = ""
     return " ".join(CONTROL_RE.sub(" ", name).split())
+
+
+def last_seen(status: str) -> str:
+    """Status of a user with "last seen" worded by MSG_TITLE_LAST_SEEN"""
+    fmt = config.MSG_TITLE_LAST_SEEN
+    if fmt is None or not status.startswith(LAST_SEEN):
+        return status
+    return fmt.replace("{ago}", status[len(LAST_SEEN) :])
 
 
 def msg_date(when: datetime, today: date) -> str:

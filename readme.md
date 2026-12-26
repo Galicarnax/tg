@@ -386,6 +386,19 @@ CURSOR_MARK = ""
 # color (0-255) of the titles above the chat list and the msgs
 TITLE_COLOR = 6
 
+# title above the msgs: {title} is the name of the chat, {status} is "online",
+# "12 members", "typing..." and so on, e.g. "{title} ({status})". Other than
+# with the default, a chat without a status shows what stands for {title} only
+MSG_TITLE = "{title}: {status}"
+
+# color (0-255) of that title around the name of the chat, e.g. 245 for a
+# grey status; None is TITLE_COLOR and bold, as the name
+MSG_TITLE_STATUS_COLOR = None
+
+# status of a user who is not online, {ago} is "recently", "2 minutes ago",
+# "last week" and so on; "{ago}" leaves out the words
+MSG_TITLE_LAST_SEEN = "last seen {ago}"
+
 # highlight of the selected chat/message: reverse, bold, underline, dim, standout,
 # bg:N for a background color (0-255, e.g. "bg:236" for dark grey), or combined like "bg:236+bold"
 SELECTED_STYLE = "reverse"

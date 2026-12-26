@@ -136,6 +136,9 @@ CHAT_ROWS = 2
 CHAT_PREVIEW = True
 CURSOR_MARK = ""
 TITLE_COLOR: int | None = 6
+MSG_TITLE = "{title}: {status}"
+MSG_TITLE_STATUS_COLOR: int | None = None
+MSG_TITLE_LAST_SEEN: str | None = "last seen {ago}"
 
 SELECTED_STYLE = "reverse"
 
