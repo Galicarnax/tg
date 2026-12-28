@@ -56,8 +56,10 @@ class PromptTest(unittest.TestCase):
     def drawn(self, color: int | None) -> list[tuple[Any, ...]]:
         status = StatusView.__new__(StatusView)
         status.w = 40
+        status.on_close = lambda: None
         win = Win()
         status.win = win  # ty: ignore[invalid-assignment]
+        status.keys = win  # ty: ignore[invalid-assignment]
         with (
             patch.object(curses, "curs_set"),
             patch.object(curses, "cbreak"),

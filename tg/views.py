@@ -9,7 +9,6 @@ from _curses import window
 from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from itertools import groupby
-from threading import Lock
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -234,7 +233,8 @@ class Win:
             return
         for y in {y for y, _ in keys if top + y < rows}:
             try:
-                self.win.redrawln(y, 1)
+                with utils.SCREEN_LOCK:
+                    self.win.redrawln(y, 1)
             except curses.error:
                 pass
 
@@ -250,7 +250,8 @@ class Win:
             if top + y < rows and left + x + 2 <= cols
         ]
         if out:
-            os.write(sys.stdout.fileno(), f"\x1b7{''.join(out)}\x1b8".encode())
+            with utils.SCREEN_LOCK:
+                os.write(sys.stdout.fileno(), f"\x1b7{''.join(out)}\x1b8".encode())
 
     def erase(self) -> None:
         self.win.erase()
@@ -261,8 +262,16 @@ class Win:
         self.drop_all_stamps()
 
     def refresh(self) -> None:
-        self.win.refresh()
-        self.draw_stamps()
+        with utils.SCREEN_LOCK:
+            if curses.isendwin():
+                self.win.noutrefresh()
+                return
+            self.win.refresh()
+            self.draw_stamps()
+
+    def noutrefresh(self) -> None:
+        with utils.SCREEN_LOCK:
+            self.win.noutrefresh()
 
     def __getattribute__(self, name: str) -> Any:
         if name in (
@@ -278,6 +287,7 @@ class Win:
             "erase",
             "clear",
             "refresh",
+            "noutrefresh",
         ):
             return object.__getattribute__(self, name)
         return self.win.__getattribute__(name)
@@ -349,7 +359,8 @@ class View:
         self.status = status_view
         self.max_read = 2048
         self.resize_handler = self.resize
-        self.screen_lock = Lock()
+        self.screen_lock = utils.SCREEN_LOCK
+        self.keys = status_view.keys
         self.title = ""
         self.title_cmd = title_cmd
 
@@ -361,7 +372,8 @@ class View:
         if self.title_cmd:
             self.title_cmd.set(safe)
             return
-        os.write(sys.stdout.fileno(), f"\x1b]2;{safe}\x07".encode())
+        with utils.SCREEN_LOCK:
+            os.write(sys.stdout.fileno(), f"\x1b]2;{safe}\x07".encode())
 
     @staticmethod
     def draw_stamps() -> None:
@@ -374,8 +386,15 @@ class View:
         curses.endwin()
         self.stdscr.refresh()
 
+    def clear_on_next_draw(self) -> None:
+        """Clear the terminal, with any text it was told to protect from erasing"""
+        with self.screen_lock:
+            if not curses.isendwin():
+                utils.write_terminal(utils.UNPROTECT)
+            self.stdscr.clearok(True)
+
     def _mouse_event(self, prefix: str) -> str | None:
-        report = read_mouse_report(self.stdscr, prefix)
+        report = read_mouse_report(self.keys, prefix)
         if report is None:
             return None
         key, position = report
@@ -391,7 +410,7 @@ class View:
             self.on_background(light)
 
     def _terminal_report(self) -> bool:
-        report = read_terminal_report(self.stdscr)
+        report = read_terminal_report(self.keys)
         if report is not None:
             self.handle_report(report)
         return report is not None
@@ -399,7 +418,7 @@ class View:
     def get_key(self) -> str:
         while True:
             try:
-                ch = self.stdscr.get_wch()
+                ch = self.keys.get_wch()
             except curses.error:
                 return "UNKNOWN"
             if ch != "\x1b" or not self._terminal_report():
@@ -420,7 +439,7 @@ class View:
 
         while reads < MAX_KEYBINDING_LENGTH:
             try:
-                ch = self.stdscr.get_wch()
+                ch = self.keys.get_wch()
             except curses.error:
                 break
             log.debug("raw ch: %r", ch)
@@ -507,10 +526,12 @@ class StatusView:
         self.x = 0
         self.stdscr = stdscr
         self.win = Win(stdscr.subwin(self.h, self.w, self.y, self.x), stdscr)
-        self.win.keypad(True)
+        self.keys = curses.newpad(1, 1)
+        self.keys.keypad(True)
         self._refresh = self.win.refresh
         self.busy = False
         self.on_report: Callable[[tuple[str, str]], None] = lambda _: None
+        self.on_close: Callable[[], None] = lambda: None
 
     def resize(self, rows: int, cols: int) -> None:
         self.w = cols - 1
@@ -519,15 +540,16 @@ class StatusView:
         self.win.mvwin(self.y, self.x)
 
     def draw(self, msg: str = "", clear: bool = True) -> None:
-        if self.busy:
-            return
-        if clear:
-            self._wipe()
-        else:
-            self.win.erase()
-        text = truncate_to_len(msg.replace("\n", " "), max(self.w - 1, 0))
-        self.win.addstr(0, 0, text)
-        self._refresh()
+        with utils.SCREEN_LOCK:
+            if self.busy:
+                return
+            if clear:
+                self._wipe()
+            else:
+                self.win.erase()
+            text = truncate_to_len(msg.replace("\n", " "), max(self.w - 1, 0))
+            self.win.addstr(0, 0, text)
+            self._refresh()
 
     def get_input(
         self,
@@ -539,21 +561,22 @@ class StatusView:
         self.busy = True
         utils.mouse(False)
         paste_mode(True)
-        curses.curs_set(1)
+        utils.show_cursor(True)
         ed = editor or Editor()
 
         try:
             while True:
-                self.win.erase()
-                line, cursor = scroll_line(ed, prefix, self.w)
-                self.win.addstr(0, 0, line)
-                if prefix and config.PROMPT_COLOR is not None:
-                    attr = get_color(config.PROMPT_COLOR, -1) | bold
-                    self.win.addstr(0, 0, prefix, attr)
-                self.win.move(0, min(cursor, max(self.w - 1, 0)))
-                self.win.refresh()
+                with utils.SCREEN_LOCK:
+                    self.win.erase()
+                    line, cursor = scroll_line(ed, prefix, self.w)
+                    self.win.addstr(0, 0, line)
+                    if prefix and config.PROMPT_COLOR is not None:
+                        attr = get_color(config.PROMPT_COLOR, -1) | bold
+                        self.win.addstr(0, 0, prefix, attr)
+                    self.win.move(0, min(cursor, max(self.w - 1, 0)))
+                    self.win.refresh()
                 try:
-                    key = self.win.get_wch()
+                    key = self.keys.get_wch()
                 except curses.error:
                     continue
                 action = self._input_key(key, ed)
@@ -565,13 +588,15 @@ class StatusView:
                 if pick and ed.text[: ed.pos - 1][-1:] in ("", " "):
                     self._insert_picked(ed, pick)
         finally:
-            self._wipe()
-            curses.curs_set(0)
+            with utils.SCREEN_LOCK:
+                self._wipe()
+            utils.show_cursor(False)
             curses.cbreak()
             curses.noecho()
             paste_mode(False)
             utils.mouse(True)
             self.busy = False
+            self.on_close()
 
         return ed.text
 
@@ -579,14 +604,14 @@ class StatusView:
         picked = pick()
         utils.mouse(False)
         paste_mode(True)
-        curses.curs_set(1)
+        utils.show_cursor(True)
         if picked:
             ed.backspace()
             ed.insert(picked)
 
     def _input_key(self, key: str | int, ed: Editor) -> str | None:
         if key == curses.KEY_MOUSE:
-            read_mouse_report(self.win, "")
+            read_mouse_report(self.keys, "")
             return None
         if isinstance(key, int):
             if key == curses.KEY_ENTER:
@@ -609,9 +634,9 @@ class StatusView:
         return None
 
     def _escape(self, ed: Editor) -> str | None:
-        if read_mouse_report(self.win, "[<"):
+        if read_mouse_report(self.keys, "[<"):
             return None
-        if report := read_terminal_report(self.win):
+        if report := read_terminal_report(self.keys):
             self.on_report(report)
             return None
         seq = self._read_escape()
@@ -624,11 +649,11 @@ class StatusView:
         return None
 
     def _read_escape(self) -> str | None:
-        self.win.nodelay(True)
+        self.keys.nodelay(True)
         seq = ""
         try:
             while len(seq) < 16:
-                ch = self.win.get_wch()
+                ch = self.keys.get_wch()
                 if isinstance(ch, int):
                     if not seq:
                         seq = ALT_SPECIAL.get(ch, f"<{ch}>")
@@ -639,22 +664,22 @@ class StatusView:
         except curses.error:
             pass
         finally:
-            self.win.nodelay(False)
+            self.keys.nodelay(False)
         return seq or None
 
     def _read_paste(self) -> str:
         end = "\x1b[201~"
         buff = ""
-        self.win.timeout(500)
+        self.keys.timeout(500)
         try:
             while not buff.endswith(end):
-                ch = self.win.get_wch()
+                ch = self.keys.get_wch()
                 if isinstance(ch, str):
                     buff += ch
         except curses.error:
             pass
         finally:
-            self.win.timeout(-1)
+            self.keys.timeout(-1)
         return buff.removesuffix(end)
 
     def _wipe(self) -> None:
@@ -665,8 +690,7 @@ class StatusView:
 
 
 def paste_mode(on: bool) -> None:
-    sys.stdout.write("\x1b[?2004h" if on else "\x1b[?2004l")
-    sys.stdout.flush()
+    utils.write_terminal("\x1b[?2004h" if on else "\x1b[?2004l")
 
 
 CTRL_ACTIONS = {

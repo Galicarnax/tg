@@ -7,7 +7,7 @@ from tests.test_mouse import FakeInput
 from tg import config
 from tg.controllers import Controller, chat_handler, key_hint, msg_handler
 from tg.keymaps import RU, UK
-from tg.utils import is_no, is_yes
+from tg.utils import is_yes
 from tg.views import SPECIAL_KEYS, View
 
 
@@ -37,8 +37,8 @@ class SpecialKeyTest(unittest.TestCase):
 
 def read_keys(*chars: Any) -> tuple[int, str]:
     view = View.__new__(View)
-    view.stdscr = mock.MagicMock()
-    with FakeInput(view.stdscr, *chars):
+    view.keys = mock.MagicMock()
+    with FakeInput(view.keys, *chars):
         return view.get_keys()
 
 
@@ -58,8 +58,8 @@ class GetKeysTest(unittest.TestCase):
 
     def test_prefix_reports_partial_keys(self) -> None:
         view = View.__new__(View)
-        view.stdscr = mock.Mock()
-        view.stdscr.get_wch.side_effect = ["s", "d"]
+        view.keys = mock.Mock()
+        view.keys.get_wch.side_effect = ["s", "d"]
         seen: list[str] = []
         self.assertEqual(view.get_keys(seen.append), (1, "sd"))
         self.assertEqual(seen, ["s"])
@@ -96,16 +96,14 @@ class GetKeysTest(unittest.TestCase):
 class AnswerTest(unittest.TestCase):
     def test_answers_in_layout(self) -> None:
         with mock.patch.object(config, "KEY_ALIASES", RU):
-            self.assertTrue(is_no("т"))
             self.assertFalse(is_yes("т"))
             self.assertTrue(is_yes("Н"))
-            self.assertFalse(is_no("н"))
         with mock.patch.object(config, "KEY_ALIASES", {}):
-            self.assertFalse(is_no("т"))
             self.assertTrue(is_yes("y"))
-            self.assertTrue(is_no(""))
+            self.assertTrue(is_yes("yes"))
+            self.assertFalse(is_yes("no"))
         with mock.patch.object(config, "KEY_ALIASES", {"n": "j", "y": "o"}):
-            self.assertTrue(is_no("n"))
+            self.assertFalse(is_yes("n"))
             self.assertTrue(is_yes("Y"))
 
 
@@ -136,7 +134,3 @@ class HelpTest(unittest.TestCase):
     def test_sorted_by_key(self) -> None:
         rows = Controller.help_rows(chat_handler)
         self.assertEqual(rows, sorted(rows, key=lambda row: row[0]))
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -59,10 +59,11 @@ class ReadOnMoveTest(unittest.TestCase):
             model, tg = model_with_msgs()
             with (
                 patch.object(config, "READ_ON_MOVE", read_on_move),
-                patch.object(model.msgs, "send_message"),
+                patch("tg.models.send_error", return_value=""),
             ):
-                model.send_message("hi")
+                self.assertEqual(model.send_message("hi"), "")
             tg.view_messages.assert_called_once_with(7, [30])
+            tg.send_message.assert_called_once_with(7, "hi", mentions=None)
 
 
 class ReadChatTest(unittest.TestCase):

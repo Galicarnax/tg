@@ -113,8 +113,8 @@ class MouseTest(unittest.TestCase):
         view.mouse = (-1, -1)
         view.on_scheme_change = lambda: self.scheme_changes.append(None)
         view.on_background = self.backgrounds.append
-        view.stdscr = MagicMock()
-        with FakeInput(view.stdscr, *chars) as fake:
+        view.keys = MagicMock()
+        with FakeInput(view.keys, *chars) as fake:
             _, keys = view.get_keys()
         self.pending = fake.pending
         return keys, view.mouse
@@ -155,10 +155,12 @@ class PromptMouseTest(unittest.TestCase):
         status = StatusView.__new__(StatusView)
         status.w = 40
         status.win = MagicMock()
+        status.keys = MagicMock()
         status._wipe = MagicMock()
         status.on_report = MagicMock()
+        status.on_close = MagicMock()
         keys = FakeInput(
-            status.win,
+            status.keys,
             curses.KEY_MOUSE,
             *"0;5;3M",
             "\x1b",
@@ -178,8 +180,5 @@ class PromptMouseTest(unittest.TestCase):
             patch.object(views, "paste_mode"),
         ):
             self.assertEqual(status.get_input(), "hi")
+        status.on_close.assert_called_once_with()
         status.on_report.assert_called_once_with(("[?997;", "1"))
-
-
-if __name__ == "__main__":
-    unittest.main()

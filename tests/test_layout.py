@@ -158,6 +158,7 @@ class TypingPlacesTest(unittest.TestCase):
     def test_append_mode_keeps_the_layout_between_msgs(self) -> None:
         model = MagicMock()
         model.chats.id_by_index.return_value = 7
+        model.send_message.return_value = ""
         keyboard = Keyboard()
         depths: list[int] = []
         texts = ["one", "two", None]
