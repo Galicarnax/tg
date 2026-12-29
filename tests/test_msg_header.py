@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from tests.helpers import msg, row_text, text_msg
 from tg import config
+from tg.images import Images
 from tg.msg import MsgProxy
 from tg.views import (
     BOLD,
@@ -14,8 +15,8 @@ from tg.views import (
     INDENT,
     NAME,
     QUOTE,
-    QUOTE_COLOR_SHIFT,
     TIME,
+    VALUE_SHIFT,
     MsgView,
     cursor_row,
     media_line,
@@ -101,6 +102,7 @@ class HeaderCase(unittest.TestCase):
         reply: dict[str, Any] | None = None,
     ) -> MsgView:
         view = MsgView.__new__(MsgView)
+        view.images = Images(MagicMock())
         view.h, view.w = height, width
         model = MagicMock()
         model.users.get_user_label.side_effect = lambda sender: NAMES.get(sender, "")
@@ -260,11 +262,11 @@ class HeaderRowsTest(HeaderCase):
         with patch.object(config, "MSG_ARROW_COLORS", {"incoming": 4, "outgoing": 2}):
             self.assertEqual(
                 view._header(theirs, "Alice", 40)[2],
-                ("←", QUOTE | (4 << QUOTE_COLOR_SHIFT) | BOLD),
+                ("←", QUOTE | (4 << VALUE_SHIFT) | BOLD),
             )
             self.assertEqual(
                 view._header(mine, "Me", 40)[2],
-                ("→", QUOTE | (2 << QUOTE_COLOR_SHIFT) | BOLD),
+                ("→", QUOTE | (2 << VALUE_SHIFT) | BOLD),
             )
 
     def test_saved_messages_have_no_name(self) -> None:

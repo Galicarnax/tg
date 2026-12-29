@@ -17,7 +17,7 @@ from typing import Any, Protocol, TypeVar
 
 from telegram.utils import AsyncResult
 
-from tg import avatar, colors, commands, config, storage, views
+from tg import colors, commands, config, images, storage, views
 from tg.buttons import Button, clean, msg_buttons, picker_rows
 from tg.hooks import Hooks
 from tg.input import Editor, emojis
@@ -52,6 +52,7 @@ from tg.utils import (
     get_video_resolution,
     get_waveform,
     humanize_duration,
+    is_less,
     is_yes,
     notify,
     open_detached,
@@ -173,6 +174,7 @@ class Controller:
         self.chat_size = 0.5
         self.chat_list_in_msgs = config.CHAT_LIST_IN_MSGS
         model.on_msgs_loaded = self.render_msgs
+        view.msgs.images.on_ready = self.render_msgs
         self.seen_reactions: dict[tuple[int, int], list[dict[str, Any]]] = {}
         self.player = Player(on_change=self.on_player_change)
         self.voice_speed = load_voice_speed(SPEED_FILE, config.VOICE_SPEED)
@@ -230,16 +232,24 @@ class Controller:
             text += "\nMembers:\n" + "\n".join(
                 f"  {name} {handle}".rstrip() for _, name, handle in members
             )
-        self.show_info(text, chat.get("photo"))
+        self.show_info(text, chat["id"])
 
-    def show_info(self, text: str, photo: dict[str, Any] | None) -> None:
-        """Show info in the pager, below the photo if AVATAR_CMD draws one"""
-        path = self.model.photo_path(photo) if config.AVATAR_CMD else ""
+    def show_info(self, text: str, sender_id: int) -> None:
+        cmd = config.VIEW_TEXT_CMD
+        thumb = None
+        if self.view.msgs.images.enabled and is_less(cmd):
+            photo = self.model.profile_photo(sender_id)
+            thumb = self.view.msgs.images.profile(photo)
         with suspend(self.view) as s:
-            if path:
-                text = avatar.show(path, text)
-            if text:
-                s.run_with_input(config.VIEW_TEXT_CMD, text)
+            if not thumb:
+                s.run_with_input(cmd, text)
+                return
+            lines = (views.CONTROL_RE.sub(" ", line) for line in text.split("\n"))
+            text = images.profile_rows(thumb) + "\n".join(lines)
+            less, *options = cmd.split(maxsplit=1)
+            cmd = " ".join([images.LESS_ENV, less, "-RX", *options])
+            with images.profile_screen(thumb):
+                s.run_with_input(cmd, text)
 
     @bind(msg_handler, ["u"])
     def show_user_info(self) -> None:
@@ -248,7 +258,7 @@ class Controller:
         user_id = msg.sender_id
         info = self.model.get_user_info(user_id)
         text = "\n".join(f"{k}: {v}" for k, v in info.items() if v)
-        self.show_info(text, self.model.sender_photo(user_id))
+        self.show_info(text, user_id)
 
     @bind(msg_handler, ["O"])
     def save_file_in_folder(self) -> None:
@@ -2002,6 +2012,7 @@ class Controller:
     def _resize_terminal(self) -> None:
         with self.view.screen_lock:
             self.view.resize_handler()
+        self.view.msgs.images.resend()
         self._resize()
 
     def resize(self) -> None:
@@ -2012,6 +2023,8 @@ class Controller:
     def redraw_screen(self) -> None:
         """Clear the screen and draw it again"""
         self.queue.put(self.view.clear_on_next_draw)
+        self.view.msgs.images.retry()
+        self.view.msgs.images.resend()
         self.resize()
 
     def _resize(self) -> None:

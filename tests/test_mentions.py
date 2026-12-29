@@ -3,7 +3,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from tests.helpers import make_controller
-from tg import config, controllers
+from tg import controllers
 from tg.models import Model
 from tg.tdlib import add_mentions, escape_usernames
 
@@ -61,7 +61,7 @@ class EscapeUsernamesTest(unittest.TestCase):
 class ChatInfoMembersTest(unittest.TestCase):
     def test_lists_members_and_counts_the_rest(self) -> None:
         model = MagicMock()
-        model.chats.chats = [{"type": {"@type": "chatTypeBasicGroup"}}]
+        model.chats.chats = [{"id": -1, "type": {"@type": "chatTypeBasicGroup"}}]
         model.current_chat = 0
         model.get_chat_info.return_value = {"Group": "3 members"}
         model.group_members.return_value = list(range(2, 60))
@@ -70,11 +70,9 @@ class ChatInfoMembersTest(unittest.TestCase):
             "usernames": {"active_usernames": ["bob"] if user_id == 2 else []},
         }
         ctrl = make_controller(model=model)
+        ctrl.view.msgs.images.enabled = False
         shown = MagicMock()
-        with (
-            patch.object(config, "AVATAR_CMD", None),
-            patch.object(controllers, "suspend") as suspend,
-        ):
+        with patch.object(controllers, "suspend") as suspend:
             suspend.return_value.__enter__.return_value = shown
             ctrl.show_chat_info()
         text = shown.run_with_input.call_args[0][1]

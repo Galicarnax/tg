@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from tests.helpers import text_msg
 from tg import config
+from tg.images import Images
 from tg.msg import MsgProxy
 from tg.views import DIM, ITALIC, MsgView, forwarded_from
 
@@ -62,6 +63,7 @@ class ForwardedFromTest(unittest.TestCase):
 class ForwardLineTest(unittest.TestCase):
     def lines(self, label: str, origin: Any = ALICE, width: int = 60) -> list[Any]:
         view = MsgView.__new__(MsgView)
+        view.images = Images(MagicMock())
         view.h, view.w = 20, width
         view.model = MagicMock()
         view.model.users = users()
@@ -98,6 +100,7 @@ class ForwardLineTest(unittest.TestCase):
 
     def test_line_shows_in_the_drawn_rows_with_the_time(self) -> None:
         view = MsgView.__new__(MsgView)
+        view.images = Images(MagicMock())
         view.h, view.w = 20, 40
         view.model = MagicMock()
         view.model.users = users()

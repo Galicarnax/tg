@@ -3,6 +3,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from tg import config
+from tg.images import Images
 from tg.models import Model
 from tg.views import MsgView, last_seen
 
@@ -30,6 +31,7 @@ def make_view(
     model.users.get_group_info.return_value = {"member_count": 3}
     model.users.get_user_label.return_value = label
     view = MsgView.__new__(MsgView)
+    view.images = Images(MagicMock())
     view.model = model
     view.w = width
     return view

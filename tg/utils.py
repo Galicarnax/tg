@@ -10,6 +10,7 @@ import random
 import re
 import select
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -17,6 +18,8 @@ import tempfile
 import termios
 import threading
 import unicodedata
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 from logging.handlers import RotatingFileHandler
@@ -372,6 +375,7 @@ def fill_title(fmt: str, **fields: Any) -> str:
 
 
 EMOJI_CLUSTERS: bool = False
+IMAGES: bool = False
 CLUSTER_RE = re.compile(
     "[\U0001f1e6-\U0001f1ff]{2}"
     "|.(?:[\ufe0e\ufe0f\u20e3\U0001f3fb-\U0001f3ff\U000e0020-\U000e007f]"
@@ -420,37 +424,48 @@ def is_light(osc_reply: bytes) -> bool | None:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5
 
 
-def probe_terminal() -> tuple[bool, bool | None]:
-    """Ask the terminal whether it draws emoji sequences in one 2-column cell
-    and whether its background is light"""
+def draws_images(version_reply: bytes) -> bool:
+    """Whether the terminal is one that draws kitty image placeholders"""
+    match = re.search(rb"\x1bP>\|([^\x1b]*)", version_reply)
+    name = match.group(1).lower() if match else b""
+    if kitty := re.match(rb"kitty\((\d+)\.(\d+)", name):
+        return (int(kitty.group(1)), int(kitty.group(2))) >= (0, 28)
+    return b"kitty" in name or b"ghostty" in name
+
+
+def probe_terminal() -> tuple[bool, bool | None, bool]:
+    """Ask the terminal whether it draws emoji sequences in one 2-column cell,
+    whether its background is light and whether it draws images"""
     try:
         fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
     except OSError:
-        return False, None
+        return False, None, False
     try:
         old = termios.tcgetattr(fd)
     except termios.error:
         os.close(fd)
-        return False, None
+        return False, None, False
     resp = b""
     try:
         new = termios.tcgetattr(fd)
         new[3] &= ~(termios.ICANON | termios.ECHO)
         termios.tcsetattr(fd, termios.TCSANOW, new)
-        query = "\x1b]11;?\x1b\\\r\u26a0\ufe0f\U0001f468\u200d\U0001f469\x1b[6n"
+        query = "\x1b[>0q" if config.SHOW_IMAGES else ""
+        query += "\x1b]11;?\x1b\\\r\u26a0\ufe0f\U0001f468\u200d\U0001f469\x1b[6n"
         os.write(fd, query.encode())
         while not re.search(rb"\x1b\[\d+;\d+R", resp):
             if not select.select([fd], [], [], 0.5)[0]:
                 termios.tcflush(fd, termios.TCIFLUSH)
-                return False, is_light(resp)
+                return False, is_light(resp), draws_images(resp)
             chunk = os.read(fd, 64)
             if not chunk:
-                return False, is_light(resp)
+                return False, is_light(resp), draws_images(resp)
             resp += chunk
         match = re.search(rb"\x1b\[\d+;(\d+)R", resp)
-        return match is not None and int(match.group(1)) == 5, is_light(resp)
+        emoji = match is not None and int(match.group(1)) == 5
+        return emoji, is_light(resp), draws_images(resp)
     except (OSError, termios.error):
-        return False, is_light(resp)
+        return False, is_light(resp), draws_images(resp)
     finally:
         try:
             os.write(fd, b"\r\x1b[2K")
@@ -568,6 +583,11 @@ def wrap_spans(spans: list[Span], width: int) -> list[list[Span]]:
     return [_join_spans(r) for r in rows]
 
 
+def is_less(cmd: str) -> bool:
+    path = shutil.which(cmd.split()[0]) if cmd.strip() else None
+    return path is not None and os.path.basename(os.path.realpath(path)) == "less"
+
+
 def copy_to_clipboard(text: str) -> None:
     run_quietly(config.COPY_CMD, "COPY_CMD", text=text, shell=True, detach=False)
 
@@ -581,6 +601,35 @@ def write_terminal(text: str) -> None:
     with SCREEN_LOCK:
         sys.stdout.write(text)
         sys.stdout.flush()
+
+
+OUTPUT_DEPTH = 0
+
+
+@contextmanager
+def whole_output() -> Generator[None, None, None]:
+    """Ctrl-Z waits for the end of this output; call it under SCREEN_LOCK"""
+    global OUTPUT_DEPTH
+    OUTPUT_DEPTH += 1
+    try:
+        yield
+    finally:
+        OUTPUT_DEPTH -= 1
+
+
+@contextmanager
+def one_frame() -> Generator[None, None, None]:
+    """Terminals with images draw what is written meanwhile at once (DEC mode 2026),
+    so a picture never moves in parts"""
+    if not IMAGES:
+        yield
+        return
+    with whole_output():
+        write_terminal("\x1b[?2026h")
+        try:
+            yield
+        finally:
+            write_terminal("\x1b[?2026l")
 
 
 def show_cursor(on: bool) -> None:
@@ -661,6 +710,7 @@ class suspend:
             curses.curs_set(0)
             curses.doupdate()
         self.view.draw_stamps()
+        self.view.msgs.images.resend()
         mouse(True)
         theme_reports(True)
         self.view.on_scheme_change()

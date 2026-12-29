@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 from tests.helpers import make_controller, row_text, text_msg
 from tg import config, controllers
 from tg.controllers import Controller, msg_handler
+from tg.images import Images
 from tg.msg import MsgProxy
 from tg.views import MsgView
 
@@ -28,6 +29,7 @@ def photo_content(caption: str) -> dict[str, Any]:
 
 def make_view(height: int = 20) -> MsgView:
     view = MsgView.__new__(MsgView)
+    view.images = Images(MagicMock())
     view.h, view.w = height, 60
     model = MagicMock()
     model.users.get_user_label.return_value = "Alice"

@@ -48,8 +48,6 @@ CACHE_SIZE: str | None = "5GB"
 NOTIFY_CMD = "terminal-notifier -title {title} -subtitle {subtitle} -message {msg} -appIcon {icon_path}"
 
 VIEW_TEXT_CMD = "less"
-AVATAR_CMD: str | None = None
-AVATAR_ROWS = 12
 FZF = "fzf --layout=reverse"
 BUTTON_FZF_OPTS = (
     "--layout=reverse --border=rounded --prompt='number or search, Enter › '"
@@ -153,6 +151,8 @@ MSG_KIND_LABELS: dict[str, str] = {}
 MSG_ARROWS: dict[str, str] = {}
 MSG_ARROW_COLORS: dict[str, int] = {}
 FORWARDED_FROM: str = ""
+SHOW_IMAGES = True
+IMAGE_ROWS = 10
 REACTION_BG: int | None = 238
 REACTION_MINE_BG: int | None = 24
 

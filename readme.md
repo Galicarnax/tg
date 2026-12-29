@@ -27,6 +27,7 @@ More in [Command line and agents](#command-line-and-agents).
 - reactions: shown under msgs, react with `+`, notified when someone reacts to yours
 - bot buttons: press them with `x`
 - reply, edit, forward, delete, send messages, write long ones in vim
+- thumbnails of photos, videos, static stickers and link previews right in the chat (see optional dependencies)
 - view media: photos, videos, voice/video notes, documents, stickers, polls, link previews
 - mouse: click a chat to open it, scroll with the wheel
 - Nerd Font or emoji icons for message kinds and chat flags, chat names colored by type (group, channel, secret, bot)
@@ -47,7 +48,7 @@ To use tg, you'll need to have the following installed:
 ## Optional dependencies
 
 - [terminal-notifier](https://github.com/julienXX/terminal-notifier) - for Mac (used by default). You can change it to [dunst](https://github.com/dunst-project/dunst) for Linux or any other notifications program (see `NOTIFY_CMD` in configuration)
-- [ffmpeg](https://ffmpeg.org/) - to record voice msgs and upload videos.
+- [ffmpeg](https://ffmpeg.org/) - to record voice msgs, upload videos, show thumbnails in chats and photos in chat and user info (`c`, `u`; only with `less`). Pictures also need a terminal that draws kitty graphics placeholders: kitty, Ghostty or Gatito. `SHOW_IMAGES = False` turns them off.
 - [tdlib](https://tdlib.github.io/td/build.html?language=Python) - only if the TDLib bundled with python-telegram doesn't work on your platform. Build it and set `TDLIB_PATH` in config (or `PYTHON_TELEGRAM_TDLIB_PATH` env var). Homebrew's `tdlib` is too old.
 - to open `stickers` and `animated` ones (thumbnail preview) you need to set in mailcap appropriate handler and have app which will open `webp` file:
   ```ini
@@ -469,18 +470,14 @@ MSG_DATE_FORMATS = {
 # names for kinds of msgs, e.g. {"photo": ""} leaves only the icon of a photo
 MSG_KIND_LABELS = {}
 
-# command that draws the photo of a chat (`c`) or of a msg sender (`u`) in
-# the terminal, above the info; what does not fit on the screen goes to the
-# pager after a key press (`q` closes). {cols}x{rows} is the space for it:
-# the width of the terminal and AVATAR_ROWS, at most half of its height.
-# The command has to draw from the top left corner, e.g. for kitty:
-# AVATAR_CMD = "kitten icat --align left --place {cols}x{rows}@0x0 {file_path}"
-AVATAR_CMD = None
-AVATAR_ROWS = 12
-
 # line above a forwarded msg that names who it is from, e.g.
 # "Forwarded from {name}" or "↪ {name}"; empty shows no such line
 FORWARDED_FROM = ""
+
+# thumbnails of photos, videos, stickers and links, needs ffmpeg and a terminal that can
+# draw them; IMAGE_ROWS is their biggest height in lines, the width follows
+SHOW_IMAGES = True
+IMAGE_ROWS = 10
 
 # reshape Arabic/Persian text for terminals without BiDi support (needs tg[rtl])
 RTL_RESHAPE = False

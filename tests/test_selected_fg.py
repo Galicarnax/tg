@@ -7,7 +7,7 @@ from tests.test_msg_header import HeaderCase, document, photo, text
 from tg import config
 from tg.colors import cyan, green, parse_bg, parse_fg, parse_style, white
 from tg.msg import MsgProxy
-from tg.views import BODY, CODE, DIM, KIND, QUOTE, TIME, MsgView
+from tg.views import BODY, CODE, DIM, KIND, QUOTE, TIME, VALUE_SHIFT, MsgView
 
 FG = 229
 CODE_ENTITY = {"type": {"@type": "textEntityTypeCode"}, "offset": 0, "length": 4}
@@ -168,7 +168,7 @@ class ColorTest(FgCase):
         self.assertEqual(self.color(TIME), cyan)
         self.assertEqual(self.color(DIM), white)
         self.assertEqual(self.color(0), white)
-        self.assertEqual(self.color(QUOTE | (5 << 16)), 5)
+        self.assertEqual(self.color(QUOTE | (5 << VALUE_SHIFT)), 5)
 
     def test_attributes_of_the_text_stay(self) -> None:
         with (

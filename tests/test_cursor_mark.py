@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from tg import config
 from tg.colors import bold, cyan, yellow
+from tg.images import Images
 from tg.views import BOLD, NAME, MsgView, cursor_row, gutter, title_attr
 
 NAME_ROW = [("Alice", NAME | BOLD)]
@@ -42,6 +43,7 @@ class CursorRowTest(unittest.TestCase):
 class DrawTest(unittest.TestCase):
     def marks(self, mark: str) -> list[tuple[int, int, str]]:
         view = MsgView.__new__(MsgView)
+        view.images = Images(MagicMock())
         view.win = MagicMock()
         view._refresh = MagicMock()
         view.h, view.w = 20, 60
