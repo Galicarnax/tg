@@ -479,6 +479,11 @@ FORWARDED_FROM = ""
 SHOW_IMAGES = True
 IMAGE_ROWS = 10
 
+# False starts with the thumbnails in chats hidden, photos in chat and user
+# info are still shown. "toggle images" in ; shows and hides the thumbnails
+# (bind it with MSG_KEYS, e.g. {"^I": "toggle_images"}, which is also Tab)
+CHAT_IMAGES = True
+
 # reshape Arabic/Persian text for terminals without BiDi support (needs tg[rtl])
 RTL_RESHAPE = False
 

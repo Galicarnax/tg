@@ -229,6 +229,7 @@ class Images:
     def __init__(self, tg: Tdlib) -> None:
         self.tg = tg
         self.enabled = False
+        self.hidden = not config.CHAT_IMAGES
         self.on_ready: Callable[[], None] = lambda: None
         self.lock = threading.RLock()
         self.cell = CELL
@@ -272,7 +273,7 @@ class Images:
     def find(self, msg: MsgProxy, width: int, height: int) -> tuple[int, Size] | None:
         """File id and cells of the picture to draw in a pane of this size,
         None until it is ready"""
-        if not self.enabled:
+        if not self.enabled or self.hidden:
             return None
         rows = min(config.IMAGE_ROWS, height // 2, len(MARKS))
         cols = min(config.IMAGE_ROWS * COLS_PER_ROW, width * 3 // 4, len(MARKS))

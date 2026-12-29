@@ -153,6 +153,7 @@ MSG_ARROW_COLORS: dict[str, int] = {}
 FORWARDED_FROM: str = ""
 SHOW_IMAGES = True
 IMAGE_ROWS = 10
+CHAT_IMAGES = True
 REACTION_BG: int | None = 238
 REACTION_MINE_BG: int | None = 24
 

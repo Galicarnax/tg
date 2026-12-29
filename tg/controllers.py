@@ -222,6 +222,15 @@ class Controller:
         self.chat_size = self.msgs_chat_size()
         self.resize()
 
+    @command(unbound_msg_commands)
+    def toggle_images(self) -> None:
+        """Show or hide pictures in chats; photos in chat and user info stay"""
+        pictures = self.view.msgs.images
+        if not pictures.enabled:
+            return self.present_error("Pictures can't be shown here")
+        pictures.hidden = not pictures.hidden
+        self.render_msgs()
+
     @bind(msg_handler, ["c"])
     def show_chat_info(self) -> None:
         """Show chat information"""
