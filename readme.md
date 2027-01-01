@@ -375,6 +375,11 @@ READ_ON_MOVE = True
 # others see "last seen just now" instead of "online"
 STAY_OFFLINE = False
 
+# draw chats and msgs again every so many seconds, e.g. 60, so that times such
+# as "last seen" stay right while nothing happens; None draws only when
+# something happens or a key is pressed
+REFRESH_SECONDS = None
+
 # lines per chat in the chat list: 2 puts the preview under the title, 1 is compact
 CHAT_ROWS = 2
 

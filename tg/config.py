@@ -129,6 +129,7 @@ UNREAD_COLOR: int | None = None
 OPEN_AT_UNREAD = False
 READ_ON_MOVE = True
 STAY_OFFLINE = False
+REFRESH_SECONDS: float | None = None
 
 CHAT_ROWS = 2
 CHAT_PREVIEW = True

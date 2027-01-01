@@ -426,12 +426,13 @@ class PlacedMsgsTest(HeaderCase):
     def test_no_rows_for_days_and_for_unread_msgs(self) -> None:
         view = self.view(read=198)
         lines = self.placed(view, self.msgs([0, 0, 1, 1]))
-        day = (NOON - timedelta(days=1)).strftime("%d%b")
+        # on the first day of a year the day before has its year as well
+        when = msg_date(NOON - timedelta(days=1), date.today())
         self.assertEqual(
             lines,
             [
-                f"  {day} 12:00 Alice m3",
-                f"  {day} 12:00 Alice m2",
+                f"  {when} Alice m3",
+                f"  {when} Alice m2",
                 "  12:00 Alice N m1",
                 "  12:00 Alice N m0",
             ],

@@ -88,6 +88,7 @@ FunT = TypeVar("FunT", bound=FunctionType)
 
 PLAYABLE = ("voice", "audio")
 STATUS_SECONDS = 3
+REFRESH_MIN = 1.0
 OFFLINE_DELAY = 0.5
 ONLINE_SECONDS = 0.1
 HISTORY_SIZE = 50
@@ -2012,11 +2013,23 @@ class Controller:
         self.limit_cache()
         self.render_player()
         self.redraw_screen()
+        self.start_refresh()
         try:
             self.handle(chat_handler, self.chats_chat_size())
             self.queue.put(self.close)
         except Exception:
             log.exception("Error happened in main loop")
+
+    def start_refresh(self) -> None:
+        seconds = config.REFRESH_SECONDS
+        if isinstance(seconds, (int, float)) and seconds > 0:
+            wait = max(float(seconds), REFRESH_MIN)
+            Thread(target=self._refresh, args=(wait,), daemon=True).start()
+
+    def _refresh(self, seconds: float) -> None:
+        while self.is_running:
+            time.sleep(seconds)
+            self.render()
 
     def close(self) -> None:
         self.is_running = False
