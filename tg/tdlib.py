@@ -465,6 +465,10 @@ class Tdlib(Telegram):
         data = {"@type": "getMessages", "chat_id": chat_id, "message_ids": message_ids}
         return self._send_data(data)
 
+    def get_chat_message_by_date(self, chat_id: int, date: int) -> AsyncResult:
+        data = {"@type": "getChatMessageByDate", "chat_id": chat_id, "date": date}
+        return self._send_data(data)
+
     def view_messages(
         self, chat_id: int, message_ids: list, force_read: bool = True
     ) -> AsyncResult:

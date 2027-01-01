@@ -7,7 +7,8 @@ import subprocess
 import time
 import unicodedata
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from datetime import time as clock
 from functools import partial, wraps
 from queue import Empty, SimpleQueue
 from tempfile import NamedTemporaryFile
@@ -45,6 +46,7 @@ from tg.tdlib import (
 )
 from tg.utils import (
     copy_to_clipboard,
+    day_label,
     entity_urls,
     fill_title,
     get_duration,
@@ -56,6 +58,7 @@ from tg.utils import (
     is_yes,
     notify,
     open_detached,
+    parse_day,
     parse_size,
     query_background,
     suspend,
@@ -94,6 +97,7 @@ ONLINE_SECONDS = 0.1
 HISTORY_SIZE = 50
 INFO_MEMBERS = 50
 EMOJI_KEYS = "esc:print-query,ctrl-c:print-query,enter:accept-or-print-query"
+DATE_HINT = "2026-12-24, 24.12.2026, 24.12, or ago: 7d, 10w, 3M, 1y"
 PLAYER_MENU = (
     "<Space> pause  n/p j/k next/prev  h/l seek  0-9 jump to 0-90%"
     "  -/+ speed  g go to  s stop"
@@ -533,6 +537,46 @@ class Controller:
             target=self._jump_to_pin, args=(chat_id, ids[index], label), daemon=True
         ).start()
         return None
+
+    @bind(msg_handler, ["g"])
+    def goto_date(self) -> None:
+        """Go to the first msg of a day: 2026-12-24, 24.12, or 7d, 10w, 3M, 1y ago"""
+        chat_id = self.model.chats.id_by_index(self.model.current_chat)
+        if not chat_id:
+            return None
+        text = (self.view.status.get_input("Date: ") or "").strip()
+        if not text:
+            return None
+        today = date.today()
+        day = parse_day(text, today)
+        if day is None:
+            return self.present_error(f"No date in <{text}>, write {DATE_HINT}")
+        if day > today:
+            return self.present_error(f"{day_label(day)} is in the future")
+        self.present_info(f"Loading msgs of {day_label(day)}…")
+        Thread(target=self._goto_date, args=(chat_id, day), daemon=True).start()
+        return None
+
+    def _goto_date(self, chat_id: int, day: date) -> None:
+        if chat_id != self.model.current_chat_id:
+            return None
+        start = int(datetime.combine(day, clock.min).timestamp())
+        end = int(datetime.combine(day + timedelta(days=1), clock.min).timestamp())
+        msg = self.model.jump_to_date(chat_id, start, end)
+        if chat_id != self.model.current_chat_id:
+            return None
+        if msg is None:
+            if self.model.is_playing(chat_id):
+                return self.present_error("Stop the player to jump to a date")
+            return self.present_error(f"Can't load msgs of {day_label(day)}")
+        found = datetime.fromtimestamp(msg["date"]).date()
+        if found == day:
+            self.present_info(day_label(day))
+        else:
+            self.present_info(
+                f"No msgs on {day_label(day)}, closest: {day_label(found)}"
+            )
+        return self.render_msgs()
 
     @command(unbound_msg_commands)
     def pin_msg(self) -> None:

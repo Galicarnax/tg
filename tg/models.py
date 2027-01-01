@@ -42,6 +42,7 @@ PINS_TIMEOUT = 5
 UNREAD_TIMEOUT = 5
 MEMBERS_TIMEOUT = 5
 REACTIONS_TIMEOUT = 5
+DATE_TIMEOUT = 10
 UNREAD_PAGES = 5
 PINS_PAGES = 5
 
@@ -49,6 +50,25 @@ PINS_PAGES = 5
 def first_unread(msgs: Iterable[dict[str, Any]], mark: int) -> int | None:
     unread = (m["id"] for m in msgs if m["id"] > mark and not m.get("is_outgoing"))
     return min(unread, default=None)
+
+
+def closest_msg(msgs: list[dict[str, Any]], start: int, end: int) -> dict[str, Any]:
+    """The first of msgs sent from start till end, else the closest one in time"""
+    before = max(
+        (msg for msg in msgs if msg["date"] < start),
+        key=lambda msg: msg["id"],
+        default=None,
+    )
+    after = min(
+        (msg for msg in msgs if msg["date"] >= start),
+        key=lambda msg: msg["id"],
+        default=None,
+    )
+    if after is None or before is None:
+        return after or before or msgs[0]
+    if after["date"] < end or after["date"] - end < start - before["date"]:
+        return after
+    return before
 
 
 class Model:
@@ -141,6 +161,29 @@ class Model:
         if not msgs or not any(msg["id"] == msg_id for msg in msgs):
             return False
         return self._show_window(chat_id, msgs, msg_id)
+
+    def jump_to_date(self, chat_id: int, start: int, end: int) -> dict[str, Any] | None:
+        """Select the first msg sent from start till end, else the msg closest
+        to that time; returns the msg, None when msgs didn't load"""
+        result = self.tg.get_chat_message_by_date(chat_id, start - 1)
+        try:
+            result.wait(timeout=DATE_TIMEOUT)
+        except TimeoutError:
+            return None
+        if not result.error:
+            last_before = result_update(result).get("id")
+        elif (result.error_info or {}).get("code") == 404:
+            last_before = 1  # no msgs before start: load the oldest ones
+        else:
+            return None
+        msgs = last_before and self._load_window(chat_id, last_before)
+        if not msgs:
+            return None
+        msg = closest_msg(msgs, start, end)
+        msg_id = msg["id"]
+        if self.msgs.jump_to_msg_by_id(chat_id, msg_id):
+            return msg
+        return msg if self._show_window(chat_id, msgs, msg_id) else None
 
     def scrolled_back(self, chat_id: int) -> bool:
         with self.msgs.lock:

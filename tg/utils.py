@@ -1,4 +1,5 @@
 import base64
+import calendar
 import curses
 import hashlib
 import logging
@@ -20,7 +21,7 @@ import threading
 import unicodedata
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from logging.handlers import RotatingFileHandler
 from string import Formatter
@@ -721,6 +722,62 @@ class suspend:
 
 def set_shorter_esc_delay(delay: int = 25) -> None:
     os.environ.setdefault("ESCDELAY", str(delay))
+
+
+DAY_AGO = re.compile(r"(\d+)([dwMy])")
+DAY_ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+DAY_DOTS = re.compile(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2}))?")
+DAY_YEARS = 8
+DAY_FIRST_YEAR = 1970
+
+
+def months_back(day: date, months: int) -> date:
+    year, month = divmod(day.year * 12 + day.month - 1 - months, 12)
+    last = calendar.monthrange(year, month + 1)[1]
+    return date(year, month + 1, min(day.day, last))
+
+
+def last_day(day: int, month: int, today: date) -> date | None:
+    """The last such day of a year that isn't after today"""
+    for year in range(today.year, today.year - DAY_YEARS, -1):
+        try:
+            found = date(year, month, day)
+        except ValueError:
+            continue
+        if found <= today:
+            return found
+    return None
+
+
+def parse_day(text: str, today: date) -> date | None:
+    """Day written as 2026-12-24, 24.12.2026, 24.12.26, 24.12 (the last one),
+    or as how long ago: 7d, 10w, 3M, 1y"""
+    text = text.strip()
+    found: date | None = None
+    try:
+        if ago := DAY_AGO.fullmatch(text):
+            count, unit = int(ago[1]), ago[2]
+            if unit in "dw":
+                found = today - timedelta(days=count * (7 if unit == "w" else 1))
+            else:
+                found = months_back(today, count * (12 if unit == "y" else 1))
+        elif iso := DAY_ISO.fullmatch(text):
+            found = date(int(iso[1]), int(iso[2]), int(iso[3]))
+        elif dots := DAY_DOTS.fullmatch(text):
+            if dots[3] is None:
+                found = last_day(int(dots[1]), int(dots[2]), today)
+            else:
+                year = int(dots[3]) + (2000 if len(dots[3]) == 2 else 0)
+                found = date(year, int(dots[2]), int(dots[1]))
+    except (ValueError, OverflowError):
+        return None
+    if found is None or found.year < DAY_FIRST_YEAR:
+        return None
+    return found
+
+
+def day_label(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
 
 
 def short_ago(ts: int) -> str:

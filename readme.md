@@ -573,6 +573,7 @@ Press `?` or `;` in the chats or msgs pane to list every command with its key in
 - `F`: forward selected msgs (or the current one) to a chat picked in `fzf`
 - `P`: jump to the pinned msg (shown under the chat title), pick one in `fzf` when there are several
 - `p`: jump to the newest pinned msg, then to older ones on each press
+- `g`: go to a date: type `2026-12-24`, `24.12.2026`, `24.12` (the last one), or how long ago: `7d`, `10w`, `3M`, `1y`; selects the first msg of that day, or the closest msg when the day has none
 - `pin msg` in `;`: pin the msg for everyone without notifying them, `pin msg for me` pins it only for you (private chats only); `pin msg` on a pinned msg unpins it for everyone
 - `dd`: delete msg for everybody (multiple messages will be deleted if selected)
 - `i`: type and send one message
