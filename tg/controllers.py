@@ -250,6 +250,8 @@ class Controller:
         pictures = self.view.msgs.images
         if not pictures.enabled:
             return self.present_error("Pictures can't be shown here")
+        if pictures.hidden:
+            return self.present_info("Images are off")
         rows = pictures.resize(step)
         self.present_info(f"Pictures are up to {rows} rows high")
         self.render_msgs()

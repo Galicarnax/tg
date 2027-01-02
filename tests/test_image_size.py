@@ -23,10 +23,11 @@ class ResizeTest(ImagesCase):
             self.assertEqual(self.find(content), (2, (15, 5)))
 
     def test_bigger_and_smaller_by_a_step(self) -> None:
-        self.assertEqual(self.images.resize(images.ROWS_STEP), 12)
+        self.assertEqual(images.ROWS_STEP, 1)
+        self.assertEqual(self.images.resize(images.ROWS_STEP), 11)
         self.assertEqual(self.images.resize(-images.ROWS_STEP), 10)
-        self.assertEqual(self.images.resize(-images.ROWS_STEP), 8)
-        self.assertEqual(self.images.rows, 8)
+        self.assertEqual(self.images.resize(-images.ROWS_STEP), 9)
+        self.assertEqual(self.images.rows, 9)
 
     def test_resized_size_wins_over_the_config(self) -> None:
         content = self.content()
@@ -54,12 +55,12 @@ class ResizeTest(ImagesCase):
 
     def test_not_smaller_than_the_least(self) -> None:
         sizes = [self.images.resize(-2) for _ in range(6)]
-        self.assertEqual(sizes, [8, 6, 4, 2, 2, 2])
-        self.assertEqual(self.images.resize(2), 4)
+        self.assertEqual(sizes, [8, 6, 4, 2, 1, 1])
+        self.assertEqual(self.images.resize(1), 2)
 
     def test_odd_size_of_the_config(self) -> None:
         with patch.object(config, "IMAGE_ROWS", 3):
-            self.assertEqual(self.images.resize(-2), 2)
+            self.assertEqual(self.images.resize(-2), 1)
 
     def test_config_bigger_than_the_pane_shrinks_from_what_is_seen(self) -> None:
         self.find(photo())
@@ -142,15 +143,15 @@ class CommandsTest(ImagesCase):
 
     def test_bigger(self) -> None:
         render, error, info = self.run_command("bigger_images")
-        self.assertEqual(self.images.rows, 12)
-        info.assert_called_once_with("Pictures are up to 12 rows high")
+        self.assertEqual(self.images.rows, 11)
+        info.assert_called_once_with("Pictures are up to 11 rows high")
         render.assert_called_once_with()
         error.assert_not_called()
 
     def test_smaller(self) -> None:
         render, _, info = self.run_command("smaller_images")
-        self.assertEqual(self.images.rows, 8)
-        info.assert_called_once_with("Pictures are up to 8 rows high")
+        self.assertEqual(self.images.rows, 9)
+        info.assert_called_once_with("Pictures are up to 9 rows high")
         render.assert_called_once_with()
 
     def test_says_so_where_pictures_can_not_be_shown(self) -> None:
@@ -160,6 +161,18 @@ class CommandsTest(ImagesCase):
         error.assert_called_once()
         info.assert_not_called()
         render.assert_not_called()
+
+    def test_hidden_pictures_are_not_resized(self) -> None:
+        self.images.hidden = True
+        for name in ("bigger_images", "smaller_images"):
+            render, error, info = self.run_command(name)
+            self.assertIsNone(self.images.rows)
+            info.assert_called_once_with("Images are off")
+            error.assert_not_called()
+            render.assert_not_called()
+        self.images.hidden = False
+        self.run_command("bigger_images")
+        self.assertEqual(self.images.rows, 11)
 
     def test_new_pictures_start_with_the_size_of_the_config(self) -> None:
         self.run_command("bigger_images")
