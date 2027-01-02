@@ -2,8 +2,8 @@
 laid out expect the layout without the header, days as plain rows and a
 selected msg shown in full, so these are set here, as are the title of the msgs
 pane, playing the next voice msg for the tests of the player and no icons for
-the tests of the chat list, thumbnails in chats are not hidden and nothing is
-drawn again by the clock; the tests of the other ways set them themselves.
+the tests of the chat list, thumbnails in chats are not hidden and have the
+usual size, as do photos in info, and nothing is drawn again by the clock; the tests of the other ways set them themselves.
 The color of the text of the selected msg is left out of SELECTED_STYLE: it
 marks the text, and the tests compare the styles of the rows"""
 
@@ -23,6 +23,8 @@ config.AUTO_EXPAND_SELECTED_MSG = True
 config.PLAY_NEXT = ("voice", "audio")
 config.CHAT_TYPE_ICONS = {}
 config.CHAT_IMAGES = True
+config.IMAGE_ROWS = 10
+config.PROFILE_IMAGE_ROWS = None
 config.REFRESH_SECONDS = None
 style = "+".join(
     name

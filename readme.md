@@ -484,9 +484,14 @@ FORWARDED_FROM = ""
 SHOW_IMAGES = True
 IMAGE_ROWS = 10
 
+# biggest height in lines of the photo in chat and user info, None is IMAGE_ROWS
+PROFILE_IMAGE_ROWS = None
+
 # False starts with the thumbnails in chats hidden, photos in chat and user
 # info are still shown. "toggle images" in ; shows and hides the thumbnails
-# (bind it with MSG_KEYS, e.g. {"^I": "toggle_images"}, which is also Tab)
+# (bind it with MSG_KEYS, e.g. {"^I": "toggle_images"}, which is also Tab).
+# "bigger images" and "smaller images" in ; resize the thumbnails in chats
+# till tg is closed, e.g. {"=": "bigger_images", "-": "smaller_images"}
 CHAT_IMAGES = True
 
 # reshape Arabic/Persian text for terminals without BiDi support (needs tg[rtl])

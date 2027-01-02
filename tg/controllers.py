@@ -236,6 +236,24 @@ class Controller:
         pictures.hidden = not pictures.hidden
         self.render_msgs()
 
+    @command(unbound_msg_commands)
+    def bigger_images(self) -> None:
+        """Make pictures in chats bigger till tg is closed; IMAGE_ROWS sets the size"""
+        self.resize_images(images.ROWS_STEP)
+
+    @command(unbound_msg_commands)
+    def smaller_images(self) -> None:
+        """Make pictures in chats smaller till tg is closed; IMAGE_ROWS sets the size"""
+        self.resize_images(-images.ROWS_STEP)
+
+    def resize_images(self, step: int) -> None:
+        pictures = self.view.msgs.images
+        if not pictures.enabled:
+            return self.present_error("Pictures can't be shown here")
+        rows = pictures.resize(step)
+        self.present_info(f"Pictures are up to {rows} rows high")
+        self.render_msgs()
+
     @bind(msg_handler, ["c"])
     def show_chat_info(self) -> None:
         """Show chat information"""

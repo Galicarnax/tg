@@ -46,6 +46,8 @@ KEEP = 60
 CELL = (10, 20)
 COLS_PER_ROW = 4
 SPARE_ROW = 0.25
+ROWS_STEP = 2
+ROWS_MIN = 2
 CHUNK = 4096
 PRIORITY = 24
 TDLIB_TIMEOUT = 10
@@ -230,6 +232,8 @@ class Images:
         self.tg = tg
         self.enabled = False
         self.hidden = not config.CHAT_IMAGES
+        self.rows: int | None = None  # set by resize(), else IMAGE_ROWS
+        self.pane = 0
         self.on_ready: Callable[[], None] = lambda: None
         self.lock = threading.RLock()
         self.cell = CELL
@@ -275,8 +279,10 @@ class Images:
         None until it is ready"""
         if not self.enabled or self.hidden:
             return None
-        rows = min(config.IMAGE_ROWS, height // 2, len(MARKS))
-        cols = min(config.IMAGE_ROWS * COLS_PER_ROW, width * 3 // 4, len(MARKS))
+        self.pane = height
+        biggest = self.rows or config.IMAGE_ROWS
+        rows = min(biggest, height // 2, len(MARKS))
+        cols = min(biggest * COLS_PER_ROW, width * 3 // 4, len(MARKS))
         found = stills(msg)
         if not found or rows < 1 or cols < 1:
             return None
@@ -305,10 +311,22 @@ class Images:
                     return file_id, thumb.box
             return None
 
+    def resize(self, step: int) -> int:
+        """Change the biggest height of thumbnails by step rows, within what
+        the pane has room for; returns the new height"""
+        with self.lock:
+            limit = len(MARKS)
+            if self.pane:
+                limit = max(min(self.pane // 2, limit), ROWS_MIN)
+            rows = min(self.rows or config.IMAGE_ROWS, limit) + step
+            self.rows = max(ROWS_MIN, min(rows, limit))
+            return self.rows
+
     def profile(self, photo: dict[str, Any] | None) -> Thumb | None:
         """Photo of a user or chat, None if there is none or it takes too long"""
         size = shutil.get_terminal_size()
-        rows = min(config.IMAGE_ROWS, size.lines // 2, len(MARKS))
+        biggest = config.PROFILE_IMAGE_ROWS or config.IMAGE_ROWS
+        rows = min(biggest, size.lines // 2, len(MARKS))
         cols = min(size.columns * 3 // 4, len(MARKS))
         if not self.enabled or not photo or rows < 1 or cols < 1:
             return None
